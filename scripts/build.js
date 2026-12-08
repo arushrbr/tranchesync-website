@@ -35,7 +35,33 @@ swap('Open this page in the Claude desktop app on your Mac or PC to install Tran
 swap('Install TrancheSync on this computer as an app with its own window, icon, exception badge and keyboard shortcuts.', 'Install TrancheSync on this phone, tablet or computer. It gets its own icon and window, and opens like any other app.');
 swap('TrancheSync is installed on this computer.', 'TrancheSync is installed on this device. Open it from your home screen or apps.');
 swap('<h3 style="margin-top:0">Desktop app</h3>', '<h3 style="margin-top:0">Phone and computer app</h3>');
+// the reading libraries come from this site (public/vendor), not from a public CDN
+swap(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/[\d.]+\/pdf\.worker\.min\.js/, 'vendor/pdf.worker.min.js');
+swap(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/pdf\.js\/[\d.]+\/pdf\.min\.js/, 'vendor/pdf.min.js');
+swap(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/xlsx\/[\d.]+\/xlsx\.full\.min\.js/, 'vendor/xlsx.full.min.js');
+swap(/https:\/\/cdnjs\.cloudflare\.com\/ajax\/libs\/mammoth\/[\d.]+\/mammoth\.browser\.min\.js/, 'vendor/mammoth.browser.min.js');
+// and so do the fonts, so a visit sends nothing to Google
+swap(/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">\s*<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>\s*<link href="https:\/\/fonts\.googleapis\.com\/css2[^"]*" rel="stylesheet">/, '<link href="vendor/fonts/fonts.css" rel="stylesheet">');
+if (/https:\/\/(cdnjs\.|fonts\.g)/.test(html)) throw new Error('build: the page still loads something from another site');
 
+// Content Security Policy: only this site's own scripts and the page's own inline scripts (by hash) can run,
+// and the page can only talk to this site. Hosts that cannot send headers (GitHub Pages) still get it this way.
+function withCsp(page) {
+  const hashes = [...page.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*application\/(?:ld\+)?json)[^>]*>([\s\S]*?)<\/script>/g)]
+    .map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+  const csp = [
+    "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`, "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self'", "worker-src 'self' blob:",
+    "manifest-src 'self'", "frame-src 'none'", "object-src 'none'", "base-uri 'none'", "form-action 'self'",
+  ].join('; ');
+  const meta = `<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="referrer" content="strict-origin-when-cross-origin">\n`;
+  const at = page.indexOf('<meta charset="utf-8">');
+  if (at < 0) throw new Error('build: no <meta charset="utf-8"> to put the security policy after');
+  const end = at + '<meta charset="utf-8">'.length;
+  return page.slice(0, end) + '\n' + meta + page.slice(end).replace(/^\n/, '');
+}
+
+html = withCsp(html);
 const stamp = h => crypto.createHash('sha256').update(h + read('public/web-runtime.js') + read('src/sw.js') + read('public/manifest.webmanifest')).digest('hex').slice(0, 10);
 fs.writeFileSync(path.join(ROOT, 'public/index.html'), html);
 fs.writeFileSync(path.join(ROOT, 'public/sw.js'), read('src/sw.js').replace('__VERSION__', stamp(html)));
@@ -47,7 +73,8 @@ if (at > 0) {
   const out = path.resolve(ROOT, process.argv[at + 1] || '_site');
   fs.rmSync(out, { recursive: true, force: true });
   fs.cpSync(path.join(ROOT, 'public'), out, { recursive: true, filter: f => !/[\\/]\.well-known$/.test(f) });
-  const page = html.replace('<script src="web-runtime.js"></script>', '<script>window.TS_STATIC=true</script>\n<script src="web-runtime.js"></script>');
+  const page = withCsp(read('public/index.html').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n<meta name="referrer"[^>]*>\n/, '')
+    .replace('<script src="web-runtime.js"></script>', '<script>window.TS_STATIC=true</script>\n<script src="web-runtime.js"></script>'));
   fs.writeFileSync(path.join(out, 'index.html'), page);
   fs.writeFileSync(path.join(out, 'sw.js'), read('src/sw.js').replace('__VERSION__', 's' + stamp(page)));
   fs.writeFileSync(path.join(out, '.nojekyll'), '');

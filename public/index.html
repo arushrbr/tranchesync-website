@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-NlIPViALwvNXrUbl8O/kOrXWVcQzqr8tRsN7x5eIDMk=' 'sha256-tVHGOkvhlblXAed4DEn57iexYaZa1w31YXi7ewMcdsc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TrancheSync</title>
 <meta name="description" content="Match purchase orders, invoices and payments, and catch problems before you pay.">
@@ -15,8 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="TrancheSync">
 <script src="web-runtime.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="vendor/fonts/fonts.css" rel="stylesheet">
 <style>
 /* VOICE: a confident AI workspace for finance ops; quiet chrome, one bright moment
    IDEA: a trading-floor night screen: dark glass panels lit by one electric-blue glow over the work
@@ -247,7 +248,7 @@ li.ok .mk{color:var(--ok);background:rgb(61 220 151/.12)}li.warn .mk{color:var(-
 <section class="view" id="v-preferences"><div class="prefs">
   <div class="panel"><h3 style="margin-top:0">Matching</h3><label style="display:grid;gap:6px;font-weight:550">Tolerance (%)<input id="tol" type="number" min="0" max="5" step="0.1"></label><p class="small mute">Amounts within this percentage are treated as agreeing. Default 0.5%.</p></div>
   <div class="panel"><h3 style="margin-top:0">AI reading</h3><label class="tg"><input id="autoAi" type="checkbox"><span>Use AI automatically on new documents<br><span class="small mute" id="aiNote"></span></span></label></div>
-  <div class="panel"><h3 style="margin-top:0">Workspace data</h3><p class="small mute" id="syncNote">Kept in this browser.</p><div class="row"><button id="resetBtn">Reload sample batch</button><button id="clearBtn" class="red">Clear all documents</button></div></div>
+  <div class="panel"><h3 style="margin-top:0">Workspace data</h3><p class="small mute" id="syncNote">Kept in this browser.</p><div class="row"><button id="resetBtn">Load sample batch</button><button id="clearBtn" class="red">Clear all documents</button></div></div>
   <div class="panel"><h3 style="margin-top:0">Export</h3><p class="small mute">Save an Excel workbook with the reconciliation, every document, the problems found and the audit trail. Or save the reconciliation alone as CSV.</p><div class="row"><button id="xlsxBtn" class="pri">Excel workbook</button><button id="dlBtn" class="dl" hidden>Download CSV</button><button id="exportBtn2">Copy CSV</button></div></div>
   <div class="panel wide"><h3 style="margin-top:0">Phone and computer app</h3><p class="small mute" id="appNote">Your browser cannot install apps. Open TrancheSync in Chrome, Edge or Safari to install it.</p><button id="installBtn2" class="pri" hidden>Install as app</button></div>
 </div></section>
@@ -594,11 +595,14 @@ async function sha(s){try{const b=await crypto.subtle.digest('SHA-256',new TextE
 function log(action,detail){chain=chain.then(async()=>{const prev=S.audit.length?S.audit[S.audit.length-1].hash:'GENESIS',t=new Date().toISOString();S.audit.push({t,action,detail,prev,hash:await sha(prev+'|'+t+'|'+action+'|'+detail)});save();renderAudit()})}
 const persisted=()=>{const{updated,...rest}=S;return JSON.stringify(rest)};
 function save(){const j=persisted();if(j===lastLocal)return;lastLocal=j;S.updated=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSoon()}
-function fresh(){return{docs:SAMPLE_DOCS.map(([n,t])=>makeDoc(n,t,{src:'sample'})),res:{},audit:[],tier:'trial',trialUsed:0,tol:.5,autoAi:true}}
+function fresh(){return{docs:[],res:{},audit:[],tier:'trial',trialUsed:0,tol:.5,autoAi:true}}
+const sampleDocs=()=>SAMPLE_DOCS.map(([n,t])=>makeDoc(n,t,{src:'sample'}));
+/* workspaces once started with the sample batch already in them; take those out unless the person loaded it themselves */
+function dropAutoSample(){if(S.audit.some(e=>e.action==='Sample reloaded'||e.action==='Sample loaded'))return;const n=S.docs.filter(d=>d.src==='sample').length;if(!n)return;S.docs=S.docs.filter(d=>d.src!=='sample');log('Sample batch removed',`${n} example documents that loaded on their own`)}
 /* free trial: one document check for anyone who has not chosen a plan; sample and example documents are free */
 function migrate(){if(!S.planChosen&&S.tier!=='trial'&&!S.audit.some(e=>e.action==='Plan changed')){S.tier='trial';S.trialUsed=Math.max(S.trialUsed||0,S.docs.filter(d=>!d.src).length)}S.trialUsed=S.trialUsed||0}
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!Array.isArray(S.docs)){S=fresh();freshLoad=true;log('Workspace created',`Sample batch of ${S.docs.length} documents loaded`)}else{S.res=S.res||{};S.audit=Array.isArray(S.audit)?S.audit:[];migrate();lastLocal=persisted()}
+if(!S||!Array.isArray(S.docs)){S=fresh();freshLoad=true;log('Workspace created','Empty workspace')}else{S.res=S.res||{};S.audit=Array.isArray(S.audit)?S.audit:[];migrate();lastLocal=persisted();dropAutoSample()}
 try{if(localStorage.getItem('ts.rail')==='1')document.body.classList.add('rail')}catch(e){}
 const byId=id=>S.docs.find(d=>d.id===id);
 const resOf=g=>{const r=S.res[g.key];return r&&r.sig===g.sig?r.status:null};
@@ -678,14 +682,14 @@ function show(){const h0=location.hash.slice(1),h=h0==='connect'?'integrations':
   $('#title').textContent=TITLES[view];document.body.classList.remove('drawer');closeMenu();window.scrollTo(0,0);if(view==='integrations')try{renderConnect()}catch(e){}}
 
 /* ---------- ingestion ---------- */
-const LIB={pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',mammoth:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'};
+const LIB={pdfw:'vendor/pdf.worker.min.js',pdf:'vendor/pdf.min.js',xlsx:'vendor/xlsx.full.min.js',mammoth:'vendor/mammoth.browser.min.js'};
 const loaded={};
 function need(k){return loaded[k]||(loaded[k]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=LIB[k];s.onload=ok;s.onerror=()=>{loaded[k]=null;no(new Error('could not load the '+k+' reader'))};document.head.appendChild(s)}))}
 function linesFrom(items){const rows=new Map();items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=Math.round(it.transform[5]/3);if(!rows.has(y))rows.set(y,[]);rows.get(y).push(it)});
   return[...rows.entries()].sort((a,b)=>b[0]-a[0]).map(([,r])=>r.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ')).join('\n')}
 function addDoc(name,text,extra){const d=makeDoc(name,text,extra);S.docs.push(d);if(onTrial()&&!(extra&&extra.src))S.trialUsed=(S.trialUsed||0)+1;log('Document ingested',`${name} read as ${TYPE[d.type]} ${d.number||''} (${Math.round(d.conf*100)}% of fields)`);return d}
 async function readPdf(f,added){await need('pdfw');await need('pdf');const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=LIB.pdfw;
-  const pdf=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let text='';
+  const pdf=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer()),isEvalSupported:false}).promise;let text='';
   for(let p=1;p<=Math.min(pdf.numPages,20);p++){const pg=await pdf.getPage(p);text+=linesFrom((await pg.getTextContent()).items)+'\n'}
   if(text.replace(/\s/g,'').length>=40){added.push(addDoc(f.name,text));return}
   const pg=await pdf.getPage(1),vp=pg.getViewport({scale:2}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
@@ -697,14 +701,27 @@ const PREF={amount:['amount','total','total amount','invoice total','amount due'
 function mapHeads(hs){const map={},low=hs.map(h=>String(h).toLowerCase().replace(/\s+/g,' ').trim()),used=new Set();
   for(const[k,list]of Object.entries(PREF))for(const x of list){const i=low.indexOf(x);if(i>=0&&!used.has(i)){map[k]=hs[i];used.add(i);break}}
   hs.forEach((h,i)=>{if(used.has(i)||!low[i])return;for(const[k,re]of HEAD)if(!map[k]&&re.test(low[i])){map[k]=h;used.add(i);break}});return map}
-function sheetRows(X,ws){const A=X.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:false}).map(r=>r.map(c=>String(c??'').trim()));let hi=-1;
+function sheetRows(A0){const A=A0.map(r=>Array.from(r,c=>String(c??'').trim()));let hi=-1;
   for(let i=0;i<Math.min(A.length,25);i++){const m=mapHeads(A[i]);if(m.amount&&Object.keys(m).length>=3){hi=i;break}if(hi<0&&m.amount)hi=i}
   if(hi<0)return null;const hs=A[hi].map((h,j)=>h||`Column ${j+1}`),am=hs.indexOf(mapHeads(hs).amount);
   const rows=A.slice(hi+1).filter(r=>{const first=r.find(c=>c);return first&&!/^total\b/i.test(first)&&parseAmt(r[am])!=null}).map(r=>Object.fromEntries(hs.map((h,j)=>[h,r[j]??''])));
   return{hs,rows,title:A.slice(0,hi).map(r=>r.join(' ')).join(' ')}}
-async function readSheet(f,added){await need('xlsx');const wb=window.XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
-  for(const sn of wb.SheetNames){const ws=wb.Sheets[sn],got=sheetRows(window.XLSX,ws);
-    if(!got){const raw=window.XLSX.utils.sheet_to_csv(ws);if(raw.replace(/[,\s]/g,''))added.push(addDoc(`${f.name} · ${sn}`,raw));continue}
+/* spreadsheets are opened in a separate worker, so a booby-trapped file cannot reach this page's own objects; it is stopped after 30 seconds */
+const SHEET_JOB=`postMessage({hi:1});self.onmessage=e=>{try{importScripts(e.data.lib)}catch(err){postMessage({ok:false,lib:true});return}
+try{const X=self.XLSX,wb=X.read(e.data.buf,{type:'array'});postMessage({ok:true,sheets:wb.SheetNames.slice(0,50).map(n=>{const ws=wb.Sheets[n];return{n:String(n),a:X.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:false}).map(r=>Array.from(r,c=>String(c==null?'':c))),csv:String(X.utils.sheet_to_csv(ws))}})})}
+catch(err){postMessage({ok:false,m:String(err&&err.message||err)})}}`;
+const noWorker=()=>Object.assign(new Error('no worker'),{noWorker:true});
+function sheetsIn(buf){return new Promise((ok,no)=>{let w,u;try{u=URL.createObjectURL(new Blob([SHEET_JOB],{type:'text/javascript'}));w=new Worker(u)}catch(e){if(u)URL.revokeObjectURL(u);no(noWorker());return}
+  let alive=false;const end=()=>{clearTimeout(t);clearTimeout(t0);w.terminate();URL.revokeObjectURL(u)},t=setTimeout(()=>{end();no(new Error('the spreadsheet took too long to read'))},30000),t0=setTimeout(()=>{if(!alive){end();no(noWorker())}},5000);
+  w.onmessage=e=>{const r=e.data||{};if(r.hi){alive=true;return}end();if(r.ok&&Array.isArray(r.sheets))ok(r.sheets);else no(r.lib?noWorker():new Error(String(r.m||'it could not be read')))};
+  w.onerror=e=>{e.preventDefault();end();no(noWorker())};
+  w.postMessage({lib:new URL(LIB.xlsx,location.href).href,buf},[buf])})}
+/* only where this page cannot start a worker */
+async function sheetsHere(f){await need('xlsx');const X=window.XLSX,wb=X.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
+  return wb.SheetNames.map(n=>{const ws=wb.Sheets[n];return{n,a:X.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:false}),csv:X.utils.sheet_to_csv(ws)}})}
+async function readSheet(f,added){let sheets;try{sheets=await sheetsIn(await f.arrayBuffer())}catch(e){if(!e||!e.noWorker)throw e;sheets=await sheetsHere(f)}
+  for(const{n:sn,a,csv}of sheets){const got=sheetRows(a);
+    if(!got){const raw=csv;if(raw.replace(/[,\s]/g,''))added.push(addDoc(`${f.name} · ${sn}`,raw));continue}
     const{hs,rows,title}=got;if(!rows.length)continue;const map=mapHeads(hs);
     const hint=(f.name+' '+sn+' '+title+' '+hs.join(' ')).toLowerCase(),def=/bank|statement|wire|payment|beneficiary|remittance/.test(hint)?'wire':/purchase\s*order|\bpo\b/.test(hint)?'po':/invoice|payable|\bap\b|bill/.test(hint)?'invoice':'unknown';
     const cap=onTrial()?trialLeft():2000;if(onTrial()&&rows.length>cap)trialCut=true;
@@ -804,7 +821,7 @@ async function cloudLoad(){const s=await wsRef.get();if(!s.exists)return null;co
     snaps.forEach(x=>{const b=x.exists?x.data():null,it=b&&Array.isArray(b.items)?JSON.parse(JSON.stringify(b.items)):[];raw.push(JSON.stringify(it));items.push(...it)});return{raw,items}};
   const[d,a]=await Promise.all([part('docs',w.docsN),part('audit',w.auditN)]);return{w,docs:d.items,audit:a.items,raw:{docs:d.raw,audit:a.raw}}}
 function adopt(c){const w=c.w,extra=freshLoad?S.docs.filter(d=>d.src!=='sample'):[];
-  S={docs:c.docs.concat(extra),audit:c.audit,res:Object.fromEntries((w.res||[]).filter(r=>r&&r.k).map(({k,...r})=>[k,r])),tier:w.tier||'business',tol:typeof w.tol==='number'?w.tol:.5,autoAi:w.autoAi!==false,promoOff:!!w.promoOff,openKey:w.openKey||null,last:Array.isArray(w.last)?w.last:[],trialUsed:+w.trialUsed||0,planChosen:!!w.planChosen,sync:w.sync&&typeof w.sync==='object'?w.sync:{},cxSel:w.cxSel&&typeof w.cxSel==='object'?w.cxSel:{},updated:w.updated||''};migrate();
+  S={docs:c.docs.concat(extra),audit:c.audit,res:Object.fromEntries((w.res||[]).filter(r=>r&&r.k).map(({k,...r})=>[k,r])),tier:w.tier||'business',tol:typeof w.tol==='number'?w.tol:.5,autoAi:w.autoAi!==false,promoOff:!!w.promoOff,openKey:w.openKey||null,last:Array.isArray(w.last)?w.last:[],trialUsed:+w.trialUsed||0,planChosen:!!w.planChosen,sync:w.sync&&typeof w.sync==='object'?w.sync:{},cxSel:w.cxSel&&typeof w.cxSel==='object'?w.cxSel:{},updated:w.updated||''};migrate();dropAutoSample();
   cloud.written=c.raw;cloud.rev=w.rev;lastLocal=persisted();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   if(extra.length)log('Documents merged',`${plural(extra.length,'document')} added on this device before the saved workspace loaded`);
   render()}
@@ -911,11 +928,11 @@ document.addEventListener('click',async e=>{if(!acctMenu.hidden&&!e.target.close
   if(ds.tier){choosePlan(ds.tier);return}
   if(t.matches('tr.g')){S.openKey=S.openKey===ds.k?null:ds.k;renderBoard();save()}});
 $('#aiAll').addEventListener('click',()=>{const l=S.docs.filter(d=>d.via!=='manual'&&(d.conf<.8||d.type==='unknown'));l.length?aiBatch(l):toast('Every document already reads at 80% or better')});
-function twoStep(btn,label,fn){btn.addEventListener('click',()=>{if(armed!==btn.id){armed=btn.id;btn.dataset.l=btn.textContent;btn.textContent=label;setTimeout(()=>{if(armed===btn.id){armed=null;btn.textContent=btn.dataset.l}},4000);return}armed=null;btn.textContent=btn.dataset.l;fn()})}
-const reload=()=>{const a=S.audit,tr=S.tier,po=S.promoOff,tu=S.trialUsed,pc=S.planChosen;S=fresh();S.audit=a;S.tier=tr;S.promoOff=po;S.trialUsed=tu||0;S.planChosen=pc;BLOBS.clear();log('Sample reloaded',`${S.docs.length} documents`);render();toast('Sample batch loaded')};
+function twoStep(btn,label,fn){btn.addEventListener('click',()=>{if(!S.docs.length){fn();return}if(armed!==btn.id){armed=btn.id;btn.dataset.l=btn.textContent;btn.textContent=label;setTimeout(()=>{if(armed===btn.id){armed=null;btn.textContent=btn.dataset.l}},4000);return}armed=null;btn.textContent=btn.dataset.l;fn()})}
+const reload=()=>{S.docs=sampleDocs();S.res={};S.openKey=null;BLOBS.clear();log('Sample loaded',`${S.docs.length} documents`);render();toast('Sample batch loaded')};
 twoStep($('#resetBtn'),'Click again: replace with sample',reload);
 twoStep($('#sampleBtn'),'Click again to replace your documents',reload);
-twoStep($('#clearBtn'),'Click again: remove every document',()=>{log('Workspace cleared',`${S.docs.length} documents removed`);S.docs=[];S.res={};BLOBS.clear();render()});
+twoStep($('#clearBtn'),'Click again: remove every document',()=>{if(!S.docs.length){toast('There are no documents to clear');return}log('Workspace cleared',`${S.docs.length} documents removed`);S.docs=[];S.res={};BLOBS.clear();render()});
 $('#tol').addEventListener('change',e=>{const v=Math.max(0,Math.min(5,parseFloat(e.target.value)||0));S.tol=v;log('Tolerance changed',v+'%');render()});
 $('#autoAi').addEventListener('change',e=>{S.autoAi=e.target.checked;$('#modeLbl').textContent=modeLabel();save()});
 const q=v=>{v=v==null?'':typeof v==='number'?v.toFixed(2):String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
