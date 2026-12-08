@@ -1,0 +1,19 @@
+{
+  "name": "tranchesync-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TrancheSync as a standalone website and installable app",
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "node scripts/build.js",
+    "start": "node server.js",
+    "dev": "node scripts/build.js && node server.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
+    "express": "^4.22.3"
+  }
+}

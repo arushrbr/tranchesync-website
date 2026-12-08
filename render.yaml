@@ -1,0 +1,27 @@
+# One-click setup for Render (render.com). In Render: New, then Blueprint, then pick this repository.
+# Render asks for ANTHROPIC_API_KEY and makes SESSION_SECRET for you.
+# A persistent disk needs a paid instance type on Render.
+services:
+  - type: web
+    name: tranchesync
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    disk:
+      name: tranchesync-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: QUICKBOOKS_ENV
+        value: sandbox

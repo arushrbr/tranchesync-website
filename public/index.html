@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TrancheSync</title>
+<meta name="description" content="Match purchase orders, invoices and payments, and catch problems before you pay.">
+<meta name="theme-color" content="#0a0b0f">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TrancheSync">
+<script src="/web-runtime.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a confident AI workspace for finance ops; quiet chrome, one bright moment
+   IDEA: a trading-floor night screen: dark glass panels lit by one electric-blue glow over the work
+   PICTURE: the glowing hero with a chat-style composer that swallows documents, then live status cards
+   COLOUR and TYPE: near-black ground, electric blue light, red only for exceptions; Geist throughout, Geist Mono for hashes
+   LAYOUT: fixed sidebar (logo, account, nav, upgrade card) on desktop; top bar, drawer and bottom tabs on phones */
+:root{color-scheme:dark;--bg:#0a0b0f;--side:#101116;--card:#15161c;--card2:#1c1d25;--line:#262833;--line2:#33364a;--ink:#ececf1;--mute:#9a9caa;--dim:#6c6e7c;--acc:#3d7bff;--acc2:#38bdf8;--red:#ff5470;--ok:#3ddc97;--wait:#f5b83d;--r:14px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 Geist,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}a{color:inherit}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line2);background:var(--card2);border-radius:10px;cursor:pointer;font-weight:550;font-size:15px}
+button:hover{border-color:#4a4e66}button.pri{background:var(--acc);border-color:var(--acc);color:#fff}button.pri:hover{background:#5a8fff}
+button.red{color:var(--red);border-color:rgb(255 84 112/.45);background:rgb(255 84 112/.08)}button.ghost{background:none;border-color:transparent}button.link{background:none;border:0;padding:0;min-height:36px;color:var(--acc2);font-weight:550}
+button:disabled{opacity:.4;cursor:default}
+input,select,textarea{min-height:44px;padding:9px 12px;border:1px solid var(--line2);background:var(--bg);border-radius:10px;width:100%;font-size:16px}
+:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mute{color:var(--mute)}.small{font-size:13px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.scroll{overflow-x:auto}.neg{color:var(--red)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15 4v16"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6.5a1.5 1.5 0 0 0-1.5 1.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h5"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-rail" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M15.5 10 13.5 12l2 2"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+<symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7z"/><path d="M19 15.5c.2 1.6.9 2.3 2.5 2.5-1.6.2-2.3.9-2.5 2.5-.2-1.6-.9-2.3-2.5-2.5 1.6-.2 2.3-.9 2.5-2.5z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5.5A1.5 1.5 0 0 1 6.5 4H15"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 4.5 5-4.5M5 20h14"/></symbol>
+<symbol id="i-app" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12.5" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></symbol>
+<symbol id="i-wire" viewBox="0 0 24 24"><path d="M3 9h15l-3.5-3.5M21 15H6l3.5 3.5"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0z"/><path d="M12 17v4"/></symbol>
+<symbol id="i-sheet" viewBox="0 0 24 24"><rect x="3.5" y="4" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M10 4v16"/></symbol>
+<symbol id="logo" viewBox="0 0 32 32"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3d7bff"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><rect width="32" height="32" rx="9" fill="url(#lg)"/><rect x="7" y="8.5" width="18" height="3.6" rx="1.8" fill="#fff"/><rect x="7" y="14.2" width="13" height="3.6" rx="1.8" fill="#fff" opacity=".85"/><rect x="7" y="19.9" width="8" height="3.6" rx="1.8" fill="#fff" opacity=".7"/><circle cx="22.5" cy="21.7" r="2.4" fill="#fff"/></symbol>
+</svg>
+
+<style>.app{display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh}body.rail .app{grid-template-columns:76px minmax(0,1fr)}
+.side{position:sticky;top:0;height:100vh;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 12px;gap:6px;overflow-y:auto;z-index:30}
+.brand{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 10px}.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:750;font-size:19px;letter-spacing:-.02em}.logo svg{width:30px;height:30px}
+.iconbtn{min-height:40px;width:40px;padding:0;display:grid;place-items:center;background:none;border:0;color:var(--mute)}.iconbtn:hover{color:var(--ink)}
+.acct{position:relative}.acctb{width:100%;display:flex;align-items:center;gap:10px;padding:8px 10px;min-height:52px;text-align:left;background:var(--card);border-radius:12px}
+.av{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:14px;background:#123d2b;color:var(--ok);flex:none}
+.pill{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--ink);white-space:nowrap}
+.menu{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--card2);border:1px solid var(--line2);border-radius:14px;padding:12px;box-shadow:0 20px 50px rgb(0 0 0/.5);z-index:40;display:grid;gap:6px}.menu[hidden]{display:none}
+.menu a,.menu button{display:flex;align-items:center;gap:10px;text-decoration:none;padding:8px 10px;border-radius:9px;background:none;border:0;min-height:40px;width:100%;text-align:left;font-weight:500}.menu a:hover,.menu button:hover{background:var(--card)}
+.nav{display:grid;gap:2px;margin-top:8px}.nh{font-size:12.5px;color:var(--dim);padding:14px 12px 4px}
+.ni{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;color:var(--mute);text-decoration:none;font-weight:500;min-height:44px}.ni:hover{color:var(--ink);background:rgb(255 255 255/.03)}.ni[aria-current]{background:var(--card2);color:var(--ink)}
+.ni .c{margin-left:auto;font-size:12px;font-weight:650;padding:1px 8px;border-radius:999px;background:var(--card2);color:var(--mute)}.ni .c.hot{background:rgb(255 84 112/.16);color:var(--red)}.ni .c:empty{display:none}
+.promo{margin-top:auto;position:relative;background:radial-gradient(260px 140px at 50% 0%,rgb(61 123 255/.35),transparent 70%),var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}.promo b{display:block;margin-bottom:2px}.promo .iconbtn{position:absolute;top:4px;right:4px}
+body.rail .lbl,body.rail .acctb>span:not(.av),body.rail .acctb>svg,body.rail .nh,body.rail .promo,body.rail .ni .c{display:none}body.rail .ni{justify-content:center}body.rail .brand{flex-direction:column;gap:8px}body.rail .acctb{justify-content:center}
+.scrim{display:none}
+@media(max-width:860px){.app,body.rail .app{grid-template-columns:minmax(0,1fr)}.side{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);transform:translateX(-102%);transition:transform .25s ease;padding-top:max(14px,env(safe-area-inset-top))}body.drawer .side{transform:none}body.drawer .scrim{display:block;position:fixed;inset:0;background:rgb(0 0 0/.55);z-index:25}#railBtn{display:none}body.rail .lbl,body.rail .acctb>span:not(.av),body.rail .nh,body.rail .promo{display:revert}}
+/* desktop app window on macOS: hidden title bar, so clear the window buttons and let the bars drag the window */
+body.mac .side{padding-top:44px}
+body.mac .top,body.mac .brand{-webkit-app-region:drag;app-region:drag}
+body.mac .top :is(button,a,input),body.mac .brand :is(a,button){-webkit-app-region:no-drag;app-region:no-drag}
+@media(max-width:860px){body.mac .top{padding-left:88px}}
+</style>
+<div class="app">
+<aside class="side" id="side" aria-label="Main navigation">
+  <div class="brand"><a class="logo" href="#home"><svg><use href="#logo"/></svg><span class="lbl">TrancheSync</span></a><button class="iconbtn" id="railBtn" aria-label="Collapse sidebar"><svg class="i"><use href="#i-rail"/></svg></button></div>
+  <div class="acct"><button class="acctb" id="acctBtn" aria-haspopup="true" aria-expanded="false"><span class="av">D</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Demo team</span><span class="pill" id="acctPlan">Business</span><svg class="i" style="width:16px"><use href="#i-chev"/></svg></button>
+    <div class="menu" id="acctMenu" hidden><div class="small mute" style="padding:2px 10px">Plan usage this month</div><div style="padding:0 10px" id="acctUsage"></div><div class="small mute" style="padding:0 10px 4px" id="acctSync"></div><a href="#billing"><svg class="i"><use href="#i-card"/></svg>Plans and billing</a><a href="#preferences"><svg class="i"><use href="#i-sliders"/></svg>Preferences</a></div></div>
+  <nav class="nav">
+    <a class="ni" href="#home"><svg class="i"><use href="#i-home"/></svg><span class="lbl">Home</span></a>
+    <div class="nh">Reconcile</div>
+    <a class="ni" href="#board"><svg class="i"><use href="#i-board"/></svg><span class="lbl">Reconciliation</span></a>
+    <a class="ni" href="#exceptions"><svg class="i"><use href="#i-alert"/></svg><span class="lbl">Exceptions</span><span class="c hot" id="cExc"></span></a>
+    <a class="ni" href="#documents"><svg class="i"><use href="#i-file"/></svg><span class="lbl">Documents</span><span class="c" id="cDocs"></span></a>
+    <a class="ni" href="#audit"><svg class="i"><use href="#i-shield"/></svg><span class="lbl">Audit trail</span></a>
+    <a class="ni" href="#integrations"><svg class="i"><use href="#i-plug"/></svg><span class="lbl">Integrations</span><span class="c" id="cConn"></span></a>
+    <div class="nh">Account</div>
+    <a class="ni" href="#billing"><svg class="i"><use href="#i-card"/></svg><span class="lbl">Plans and billing</span></a>
+    <a class="ni" href="#preferences"><svg class="i"><use href="#i-sliders"/></svg><span class="lbl">Preferences</span></a>
+  </nav>
+  <div class="promo" id="promo"><button class="iconbtn" id="promoX" aria-label="Dismiss"><svg class="i" style="width:16px"><use href="#i-x"/></svg></button><b id="promoT">Go Institutional Pro</b><span class="small mute" id="promoD">3,000 documents a month, approval workflows and the full audit trail.</span><a href="#billing" style="display:block;margin-top:10px"><button class="pri" style="width:100%" tabindex="-1">See plans</button></a></div>
+</aside>
+<div class="scrim" id="scrim"></div>
+
+<style>.main{min-width:0;padding-bottom:40px}.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;padding:12px max(3vw,16px);padding-top:max(12px,env(safe-area-inset-top));background:rgb(10 11 15/.78);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top h1{font-size:17px;font-weight:650;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top .mlogo{display:none;align-items:center;gap:8px;font-weight:750;text-decoration:none}.top .mlogo svg{width:26px;height:26px}
+.aichip{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--line2);color:var(--mute);white-space:nowrap}.aichip.on{color:var(--acc2);border-color:rgb(56 189 248/.4)}.aichip svg{width:15px;height:15px}
+.page{padding:clamp(16px,2.6vw,32px) max(3vw,16px);max-width:1280px;margin:0 auto}.view{display:none}.view.on{display:block}
+#menuBtn{display:none}.hide-d{display:none}
+@media(max-width:860px){.hide-d{display:block}#menuBtn{display:grid}.top .mlogo{display:flex}.top h1{display:none}.main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}.hide-m{display:none}}
+</style>
+<main class="main">
+  <header class="top"><button class="iconbtn" id="menuBtn" aria-label="Open menu"><svg class="i"><use href="#i-menu"/></svg></button><a class="mlogo" href="#home"><svg><use href="#logo"/></svg>TrancheSync</a><h1 id="title">Home</h1><span style="flex:1" class="hide-d"></span>
+    <span class="aichip" id="aiChip"><svg class="i"><use href="#i-spark"/></svg><span>Rules only</span></span><button id="installBtn" class="hide-m" hidden><span style="display:flex;gap:8px;align-items:center"><svg class="i" style="width:17px"><use href="#i-app"/></svg><span id="installLbl">Install app</span></span></button><button id="exportBtn" class="hide-m"><span style="display:flex;gap:8px;align-items:center"><svg class="i" style="width:17px"><use href="#i-down"/></svg>Export to Excel</span></button><a href="#billing" class="hide-m"><button class="pri" tabindex="-1">Upgrade</button></a></header>
+
+<style>.hero{position:relative;overflow:hidden;border-radius:24px;border:1px solid var(--line);padding:clamp(48px,9vw,110px) clamp(16px,4vw,48px) clamp(36px,6vw,64px);text-align:center;isolation:isolate;
+ background:radial-gradient(900px 480px at 72% -8%,#2348ff 0%,#1430d8 26%,rgb(12 26 140/.55) 48%,transparent 72%),radial-gradient(700px 420px at 8% 0%,rgb(10 30 110/.8),transparent 70%),linear-gradient(180deg,#0b0d1f,#0a0b0f 75%)}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background-image:radial-gradient(rgb(255 255 255/.13) 1px,transparent 1.2px);background-size:7px 7px;mask-image:radial-gradient(700px 360px at 70% 10%,#000,transparent 75%);-webkit-mask-image:radial-gradient(700px 360px at 70% 10%,#000,transparent 75%)}
+.hero::after{content:"";position:absolute;width:520px;height:520px;border-radius:50%;left:-160px;top:-260px;background:#000;filter:blur(70px);opacity:.7;z-index:-1;animation:drift 14s ease-in-out infinite alternate}@keyframes drift{to{transform:translate(120px,40px)}}
+.hero h2{font-size:clamp(32px,5.4vw,58px);line-height:1.05;letter-spacing:-.035em;font-weight:750;margin:0;text-wrap:balance}.hero p.sub{font-size:clamp(16px,1.6vw,19px);color:#c9d3ff;margin:14px auto 30px;max-width:620px}
+.composer{max-width:760px;margin:0 auto;text-align:left;background:rgb(22 23 29/.94);border:1px solid #30334a;border-radius:22px;padding:14px 14px 12px 18px;box-shadow:0 24px 70px rgb(0 0 0/.5);transition:border-color .2s,box-shadow .2s}.composer.over{border-color:var(--acc2);box-shadow:0 0 0 4px rgb(56 189 248/.18),0 24px 70px rgb(0 0 0/.5)}
+.composer textarea{border:0;background:none;padding:6px 0;min-height:78px;max-height:260px;resize:none;font-size:16.5px}.composer textarea:focus-visible{outline:none}
+.cbar{display:flex;align-items:center;gap:8px;margin-top:4px}.round{width:40px;min-height:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center}.mode{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;background:none;border:1px solid transparent;color:var(--mute);font-size:14px}.mode:hover{border-color:var(--line2)}
+.send{background:var(--acc);border:0;color:#fff}.send:disabled{background:var(--card2);color:var(--dim);opacity:1}
+.starts{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(10px,2vw,22px);margin-top:28px}.start{display:grid;justify-items:center;gap:8px;background:none;border:0;padding:0;min-height:0;font-weight:500;font-size:14px;color:#d8defa}.start span.t{width:62px;height:62px;border-radius:16px;display:grid;place-items:center;background:rgb(20 22 32/.8);border:1px solid #2e3248}.start:hover span.t{border-color:var(--acc2)}.start svg.i{width:24px;height:24px}
+@media(max-width:560px){.starts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.start{font-size:12px;text-align:center}.start span.t{width:54px;height:54px}}.from{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin-top:26px;color:var(--mute);font-size:14.5px}.from button{min-height:38px;border-radius:999px;padding:0 14px;background:rgb(20 22 32/.6);font-weight:500}
+</style>
+<div class="page">
+<section class="view" id="v-home">
+  <div class="hero">
+    <h2>What will you reconcile today?</h2>
+    <p class="sub">Drop an invoice, purchase order or wire confirmation as a PDF, photo, spreadsheet or pasted text. TrancheSync checks it for errors and fraud signs, then matches it against the rest.</p>
+    <form class="composer" id="composer">
+      <textarea id="prompt" placeholder="Paste an invoice, purchase order or wire confirmation, or drop a PDF, photo or spreadsheet here" aria-label="Paste document text"></textarea>
+      <div class="cbar">
+        <button type="button" class="round" id="attach" aria-label="Upload files"><svg class="i"><use href="#i-plus"/></svg></button>
+        <button type="button" class="mode" id="modeBtn"><span id="modeLbl">Rules only</span><svg class="i" style="width:15px"><use href="#i-chev"/></svg></button>
+        <span style="flex:1"></span><span class="small mute hide-m" id="busy" aria-live="polite"></span>
+        <button type="submit" class="round send" id="sendBtn" aria-label="Add document" disabled><svg class="i"><use href="#i-up"/></svg></button>
+      </div>
+      <input type="file" id="file" multiple accept=".pdf,.csv,.xlsx,.xls,.txt,.md,.eml,.html,.htm,.docx,.png,.jpg,.jpeg,.webp" hidden>
+    </form>
+    <p class="trial" id="trialNote" hidden></p>
+    <div class="starts" aria-label="Try an example">
+      <button class="start" data-tpl="po"><span class="t"><svg class="i"><use href="#i-file"/></svg></span>Purchase order</button>
+      <button class="start" data-tpl="invoice"><span class="t"><svg class="i"><use href="#i-card"/></svg></span>Invoice</button>
+      <button class="start" data-tpl="wire"><span class="t"><svg class="i"><use href="#i-wire"/></svg></span>Bank wire</button>
+      <button class="start" data-pick="1"><span class="t"><svg class="i"><use href="#i-sheet"/></svg></span>Spreadsheet</button>
+    </div>
+    <div class="from">or start from <button id="sampleBtn">Sample batch</button><button data-pick="1">Upload PDFs</button><a href="#integrations" style="text-decoration:none"><button tabindex="-1">Link QuickBooks, Google or email</button></a><a href="#board" style="text-decoration:none"><button tabindex="-1">Open the board</button></a></div>
+  </div>
+
+<style>#check{margin-top:20px}.dk{display:grid;gap:12px;padding:16px 0;border-top:1px solid var(--line)}.dk:first-child{border-top:0;padding-top:6px}.dkh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.iss{list-style:none;margin:0;padding:0;display:grid;gap:10px}.iss li{display:flex;gap:10px;align-items:flex-start}.sv{flex:none;min-width:54px;text-align:center;font-size:12px;font-weight:700;padding:2px 8px;border-radius:7px;margin-top:1px}
+li.high .sv{background:var(--red);color:#fff}li.medium .sv{background:rgb(245 184 61/.14);color:var(--wait)}li.low .sv{background:var(--card2);color:var(--mute)}
+.tag{font-size:11.5px;font-weight:650;color:var(--acc2);border:1px solid rgb(56 189 248/.4);border-radius:6px;padding:0 6px;white-space:nowrap}
+.trial{max-width:760px;margin:14px auto 0;font-size:14.5px;color:#c9d3ff}.trial a{color:var(--acc2)}
+.pp{display:grid;gap:10px}.ppb{display:grid;gap:2px;text-align:left;padding:12px 16px;min-height:60px;border-radius:14px}.ppb.rec{border-color:var(--acc);background:rgb(61 123 255/.12)}
+#trialBanner{margin:18px 0 0;border-color:rgb(61 123 255/.5)}
+.aisum{display:flex;gap:8px;margin:0;color:#cfe0ff}.aisum svg{width:17px;height:17px;margin-top:3px;color:var(--acc2)}</style>
+  <section class="panel" id="check" hidden aria-live="polite"><div class="ph"><h3 id="checkTitle">Document check</h3><button class="iconbtn" id="checkX" aria-label="Dismiss the document check"><svg class="i" style="width:16px"><use href="#i-x"/></svg></button></div><div id="checkList"></div></section>
+
+<style>.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:20px}.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}.stat b{display:block;font-size:clamp(24px,2.6vw,32px);font-weight:720;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}.stat span{font-size:13px;color:var(--mute)}.stat.alert b{color:var(--red)}
+@media(max-width:1000px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:first-child{grid-column:1/-1}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,2vw,22px);margin-top:20px}.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.ph h3{margin:0;font-size:17px;font-weight:650}
+.att{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;padding:12px 0;border-top:1px solid var(--line);text-decoration:none}.att:first-of-type{border-top:0}
+</style>
+  <div class="stats" id="sum"></div>
+  <p class="small mute" id="sampleNote" style="margin:10px 2px 0">Sample batch: 19 documents from fictional companies across six purchase orders.</p>
+  <div class="panel"><div class="ph"><h3>Needs your attention</h3><a href="#exceptions" class="small" style="color:var(--acc2)">All exceptions</a></div><div id="attn"></div></div>
+</section>
+
+<style>table{border-collapse:collapse;width:100%}th{text-align:left;font-size:12.5px;color:var(--dim);font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line)}td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.g{cursor:pointer}tr.g:hover td,tr.g.on td{background:var(--card2)}
+.st{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;font-size:12.5px;font-weight:650;border-radius:999px;white-space:nowrap}.st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.st.ok{color:var(--ok);background:rgb(61 220 151/.1)}.st.open{color:var(--wait);background:rgb(245 184 61/.1)}.st.exc{color:var(--red);background:rgb(255 84 112/.14)}.st.rej{color:var(--red);background:none;border:1px solid rgb(255 84 112/.4)}
+.legs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:6px 0}.leg{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px}.leg h4{margin:0 0 4px;font-size:12.5px;color:var(--dim);font-weight:600}
+.dc{padding:8px 0;border-top:1px solid var(--line)}.leg h4+.dc{border-top:0}
+.checks{list-style:none;padding:0;margin:12px 0}.checks li{display:flex;gap:10px;padding:4px 0}.mk{flex:none;width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-weight:800;font-size:12px}
+li.ok .mk{color:var(--ok);background:rgb(61 220 151/.12)}li.warn .mk{color:var(--wait);background:rgb(245 184 61/.12)}li.exc .mk{color:#fff;background:var(--red)}
+.rb{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px;max-width:660px}.rb label{display:grid;gap:6px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.empty{padding:36px 0;color:var(--mute);text-align:center}
+@media(max-width:720px){.legs{grid-template-columns:1fr}}
+@media(max-width:640px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding:12px 4px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--dim);font-size:13px}.stack td:empty{display:none}.stack tr.det td{padding-inline-start:0}.stack tr.det td::before{display:none}tr.g:hover td{background:none}tr.g.on{background:var(--card2);border-radius:12px}}
+</style>
+<section class="view" id="v-board"><div class="panel" style="margin-top:0">
+  <div class="ph"><h3>Reconciliation board</h3><span class="small mute">Tap a row to see all three legs and decide</span></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Purchase order</th><th>Counterparty</th><th class="num">PO amount</th><th class="num">Invoiced</th><th class="num">Paid</th><th class="num">Variance</th><th>Status</th></tr></thead><tbody id="board"></tbody></table></div>
+</div></section>
+
+<style>.xc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:12px}.xh{display:flex;gap:12px;flex-wrap:wrap;align-items:center}.xh b{font-size:18px}h2.sec{font-size:13px;color:var(--dim);font-weight:600;margin:26px 2px 10px}</style>
+<section class="view" id="v-exceptions"><div id="exc"></div></section>
+
+<section class="view" id="v-documents"><div class="panel" style="margin-top:0">
+  <div class="ph"><h3>Documents</h3><div class="row"><button id="aiAll" hidden><span style="display:flex;gap:8px;align-items:center"><svg class="i" style="width:17px"><use href="#i-spark"/></svg>AI-check low confidence</span></button><button data-pick="1"><span style="display:flex;gap:8px;align-items:center"><svg class="i" style="width:17px"><use href="#i-plus"/></svg>Add</span></button></div></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>File</th><th>Type</th><th>Number</th><th>References</th><th>Counterparty</th><th>Date</th><th class="num">Amount</th><th>Read by</th><th>Problems</th><th></th></tr></thead><tbody id="docs"></tbody></table></div>
+</div></section>
+
+<section class="view" id="v-audit"><div class="panel" style="margin-top:0">
+  <div class="ph"><h3>Audit trail</h3><div class="row"><button id="verifyBtn" class="pri">Verify chain</button><button id="dlAudit" class="dl" hidden>Download log</button><button id="copyAudit">Copy log</button></div></div>
+  <p class="small mute" style="margin-top:0">Each entry stores the SHA-256 hash of the one before it, so any later change to the log breaks the chain. <span id="verifyOut" aria-live="polite"></span></p>
+  <div class="scroll"><table class="stack"><thead><tr><th>Time</th><th>Action</th><th>Detail</th><th>Hash</th></tr></thead><tbody id="audit"></tbody></table></div>
+</div></section>
+
+<style>.cx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}#cxList h2.sec{font-size:15px;color:var(--ink);margin:30px 2px 8px}
+.btnlink{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:var(--card2);color:var(--ink);text-decoration:none;font-weight:600;font-size:14px}.btnlink.pri{background:var(--acc);border-color:var(--acc);color:#fff}@media(max-width:900px){.cx{grid-template-columns:1fr}}
+.cxc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;display:grid;gap:12px;align-content:start}
+.cxh{display:flex;gap:12px;align-items:center}.cxl{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;font-weight:750;font-size:13px;flex:none;background:var(--card2);border:1px solid var(--line2);color:var(--acc2)}.cxh b{font-size:16px}
+.cxh>div{flex:1}.cxs{flex:none;margin-left:auto;align-self:flex-start;font-size:12px;font-weight:650;padding:3px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--mute);white-space:nowrap}.cxs.ok{color:var(--ok);border-color:currentColor}.cxs.bad{color:var(--wait);border-color:currentColor}
+.cxsets{display:flex;flex-wrap:wrap;gap:8px 18px}.cxsets label{display:flex;gap:8px;align-items:center;font-size:14px}.cxsets input{width:18px;min-height:18px;margin:0;accent-color:var(--acc)}
+.cxout{list-style:none;margin:0;padding:10px 12px;display:grid;gap:4px;font-size:13.5px;background:var(--bg);border-radius:10px}.cxout li.bad{color:var(--wait)}
+.cxf{list-style:none;margin:0;padding:0;display:grid;gap:8px}.cxf li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.how{margin:8px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14px;color:var(--mute)}.how b{color:var(--ink);font-weight:600}
+</style>
+<section class="view" id="v-integrations">
+  <div class="row" style="justify-content:space-between;align-items:flex-end;gap:14px"><div><h2 style="margin:0;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em">Integrations</h2><div class="mute small" style="max-width:660px">Link your accounting software, Google Docs, Sheets, Slides and Drive, Microsoft 365 and email. Everything you bring in gets the same checks as an uploaded document and joins matching.</div></div>
+  <label class="small mute" style="display:grid;gap:4px;font-weight:550">Look back<select id="cxDays"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option></select></label></div>
+  <div class="panel" id="cxNote" hidden></div>
+  <div id="cxList"></div>
+  <h2 class="sec" style="font-size:15px;color:var(--ink);margin:30px 2px 8px">Excel and exported reports</h2><div class="panel" style="margin-top:0"><div class="ph"><h3>Upload or export</h3><div class="row"><button data-pick="1" class="pri"><span style="display:flex;gap:8px;align-items:center"><svg class="i" style="width:17px"><use href="#i-sheet"/></svg>Add Excel or CSV</span></button><button id="tplBtn">Get the Excel template</button><button id="xlsxBtn2">Export to Excel</button></div></div>
+    <p class="small mute" style="margin-top:0">TrancheSync finds the header row in .xlsx, .xls and .csv files and reads each row as a purchase order, invoice or payment. Works with any system that exports to Excel, including:</p>
+    <ul class="how"><li><b>QuickBooks Online:</b> run a report such as Open Purchase Order List, Unpaid Bills or Bill Payment List, then export it to Excel.</li><li><b>Xero:</b> run the Payable Invoice Detail report, then export it to Excel.</li><li><b>NetSuite:</b> export a saved search of purchase orders, bills or payments to CSV or Excel.</li><li><b>Anything else:</b> fill in the Excel template, or export any list with an amount column.</li></ul>
+    <p class="small mute" style="margin-bottom:0">Each person links their own accounts and signs in with the service itself, so TrancheSync never sees passwords. TrancheSync only reads from accounting software and email. It writes only when you press a Save, Write or Add button for Google Drive, Docs, Sheets or Slides.</p></div>
+</section>
+
+<style>.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}.seg button{min-height:36px;border:0;border-radius:999px;background:none;color:var(--mute)}.seg button[aria-pressed=true]{background:var(--card2);color:var(--ink)}
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}@media(max-width:900px){.tiers{grid-template-columns:1fr}}
+.tier{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px}.tier.cur{border-color:var(--acc);background:radial-gradient(420px 200px at 50% -20%,rgb(61 123 255/.28),transparent 70%),var(--card)}
+.tier h3{margin:0;font-size:18px}.price{font-size:42px;font-weight:750;letter-spacing:-.03em;line-height:1}.price small{font-size:15px;color:var(--mute);font-weight:500;letter-spacing:0}.tier ul{list-style:none;padding:0;margin:4px 0 8px;display:grid;gap:8px;font-size:14.5px}.tier li{display:flex;gap:8px}.tier li svg{width:17px;height:17px;color:var(--ok);margin-top:2px}.tier button{margin-top:auto}
+.meter{height:8px;background:var(--bg);border-radius:99px;overflow:hidden;margin:8px 0}.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:99px}.meter.over i{background:var(--red)}
+.bill td{padding:9px 0}.bill tr:last-child td{border-bottom:0;font-weight:700}
+</style>
+<section class="view" id="v-billing">
+  <div class="row" style="justify-content:space-between"><div><h2 style="margin:0;font-size:clamp(24px,3vw,32px);letter-spacing:-.02em">Plans and billing</h2><div class="mute small">Demo billing: prices are from the TrancheSync proposal and no card is charged.</div></div>
+  <div class="seg" role="group" aria-label="Billing period"><button data-period="m" aria-pressed="true">Monthly</button><button data-period="y" aria-pressed="false">Annual</button></div></div>
+  <div class="panel" id="trialBanner" hidden></div>
+  <div class="tiers" id="tiers"></div>
+  <div class="panel"><div class="ph"><h3>This month</h3></div><div id="usage"></div></div>
+</section>
+
+<style>.prefs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:760px){.prefs{grid-template-columns:1fr}}.prefs .panel{margin-top:0}.prefs .wide{grid-column:1/-1}.tg{display:flex;gap:12px;align-items:flex-start}.tg input{width:22px;min-height:22px;margin-top:2px;accent-color:var(--acc)}</style>
+<section class="view" id="v-preferences"><div class="prefs">
+  <div class="panel"><h3 style="margin-top:0">Matching</h3><label style="display:grid;gap:6px;font-weight:550">Tolerance (%)<input id="tol" type="number" min="0" max="5" step="0.1"></label><p class="small mute">Amounts within this percentage are treated as agreeing. Default 0.5%.</p></div>
+  <div class="panel"><h3 style="margin-top:0">AI reading</h3><label class="tg"><input id="autoAi" type="checkbox"><span>Use AI automatically on new documents<br><span class="small mute" id="aiNote"></span></span></label></div>
+  <div class="panel"><h3 style="margin-top:0">Workspace data</h3><p class="small mute" id="syncNote">Kept in this browser.</p><div class="row"><button id="resetBtn">Reload sample batch</button><button id="clearBtn" class="red">Clear all documents</button></div></div>
+  <div class="panel"><h3 style="margin-top:0">Export</h3><p class="small mute">Save an Excel workbook with the reconciliation, every document, the problems found and the audit trail. Or save the reconciliation alone as CSV.</p><div class="row"><button id="xlsxBtn" class="pri">Excel workbook</button><button id="dlBtn" class="dl" hidden>Download CSV</button><button id="exportBtn2">Copy CSV</button></div></div>
+  <div class="panel wide"><h3 style="margin-top:0">Phone and computer app</h3><p class="small mute" id="appNote">Your browser cannot install apps. Open TrancheSync in Chrome, Edge or Safari to install it.</p><button id="installBtn2" class="pri" hidden>Install as app</button></div>
+</div></section>
+</div>
+</main>
+</div>
+
+<style>.tabs{display:none}@media(max-width:860px){.tabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgb(16 17 22/.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabs a{display:grid;justify-items:center;gap:2px;font-size:11.5px;color:var(--dim);text-decoration:none;padding:6px 0;min-height:48px;position:relative;font-weight:550}.tabs a[aria-current]{color:var(--ink)}.tabs a[aria-current] svg{color:var(--acc2)}.tabs .dot{position:absolute;top:2px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center}.tabs .dot:empty{display:none}}</style>
+<nav class="tabs" aria-label="Sections"><a href="#home"><svg class="i"><use href="#i-home"/></svg>Home</a><a href="#board"><svg class="i"><use href="#i-board"/></svg>Board</a><a href="#exceptions"><svg class="i"><use href="#i-alert"/></svg>Exceptions<span class="dot" id="tExc"></span></a><a href="#documents"><svg class="i"><use href="#i-file"/></svg>Docs</a><a href="#billing"><svg class="i"><use href="#i-card"/></svg>Plan</a></nav>
+
+<style>dialog{border:1px solid var(--line2);background:var(--card);color:var(--ink);padding:22px;width:min(760px,94vw);border-radius:20px;max-height:90vh}dialog::backdrop{background:rgb(0 0 0/.6);backdrop-filter:blur(3px)}.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:560px){.fg{grid-template-columns:1fr}dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:20px 20px 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}}.fg label{display:grid;gap:5px;font-size:13px;font-weight:550;color:var(--mute)}
+pre{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;font:12.5px/1.5 "Geist Mono",monospace}code{font-family:"Geist Mono",monospace;font-size:12.5px}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,10px);background:var(--card2);border:1px solid var(--line2);color:var(--ink);padding:11px 16px;border-radius:12px;max-width:90vw;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:60;box-shadow:0 14px 40px rgb(0 0 0/.5)}#toast.on{opacity:1;transform:translate(-50%,0)}@media(max-width:860px){#toast{bottom:calc(92px + env(safe-area-inset-bottom))}}</style>
+<dialog id="ed"><form id="edf">
+  <h3 id="edTitle" style="margin:0 0 14px;font-size:19px;word-break:break-word"></h3>
+  <div id="edIss" style="margin:0 0 18px;display:grid;gap:10px"></div>
+  <div class="fg">
+    <label>Type<select name="type"><option value="po">Purchase order</option><option value="invoice">Invoice</option><option value="wire">Bank wire</option><option value="unknown">Unclassified</option></select></label>
+    <label>Document number<input name="number" autocomplete="off"></label>
+    <label>PO reference (invoices)<input name="poRef" autocomplete="off"></label>
+    <label>Invoice reference (wires)<input name="invRef" autocomplete="off"></label>
+    <label>Counterparty<input name="party" autocomplete="off"></label>
+    <label>Date<input name="date" type="date"></label>
+    <label>Currency<input name="currency" maxlength="3" autocomplete="off"></label>
+    <label>Amount<input name="amount" inputmode="decimal" autocomplete="off"></label>
+  </div>
+  <details style="margin-top:14px"><summary class="small mute">Source text</summary><pre id="edText"></pre></details>
+  <div class="row" style="margin-top:16px"><button class="pri" value="save">Save</button><button type="button" id="edReview" hidden>Review with AI</button><button type="button" id="edAi" hidden>Re-read fields with AI</button><button type="button" id="edDel" class="red">Delete</button><button value="cancel" class="ghost">Cancel</button></div>
+</form></dialog>
+<dialog id="pay" aria-labelledby="payT"><h3 id="payT" style="margin:0 0 8px;font-size:20px">Your free document check is used</h3><p class="mute" id="payMsg" style="margin:0 0 16px"></p><div class="pp" id="payPlans"></div><p class="small mute">Demo billing: no card is charged.</p><div class="row"><button class="ghost" id="payLater">Not now</button><button id="payCompare">Compare plans</button></div></dialog>
+<dialog id="cp"><h3 style="margin-top:0">Copy this text</h3><textarea id="cpText" rows="12" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="cpClose">Done</button></div></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+{
+//LOGIC-START
+const SAMPLE_DOCS=[
+["PO-24017.pdf",`PURCHASE ORDER
+Harborline Credit Partners, Trade Finance Desk
+PO Number: PO-24017
+PO Date: 2026-10-02
+Vendor: Northwind Components Ltd
+Ship To: Port of Savannah, Berth 12
+Hydraulic valve assemblies   1,200 x 95.00   114,000.00
+Pressure sensors   1,500 x 23.00   34,500.00
+Subtotal: 148,500.00
+Total (USD): 148,500.00`],
+["INV-88120 Northwind.pdf",`INVOICE
+From: Northwind Components Ltd, 14 Quayside Road, Leeds
+Bill To: Harborline Credit Partners
+Invoice Number: INV-88120
+Invoice Date: Oct 20, 2026
+PO Ref: PO-24017
+Hydraulic valve assemblies   1,200   114,000.00
+Pressure sensors   1,500   34,500.00
+Total Due: USD 148,500.00
+Terms: Net 30`],
+["Fedwire confirmation 1103.pdf",`FEDWIRE FUNDS TRANSFER CONFIRMATION
+Originator: Harborline Credit Partners Fund II
+Beneficiary: Northwind Components Limited
+Beneficiary Bank: Barclays Bank PLC
+IMAD: 20261103QMGFT01500042
+Value Date: 11/03/2026
+Amount: USD 148,500.00
+Remittance Info: INV-88120 / PO-24017`],
+["PO-24018.pdf",`PURCHASE ORDER
+Harborline Credit Partners, Trade Finance Desk
+PO Number: PO-24018
+PO Date: 2026-10-06
+Vendor: Halvorsen Marine Freight AS
+Ocean freight, Rotterdam to Savannah, 4 x 40ft   62,300.00
+Total (USD): 62,300.00`],
+["HMF-5521.pdf",`INVOICE
+From: Halvorsen Marine Freight AS
+Invoice No: HMF-5521
+Invoice Date: 2026-10-29
+PO Ref: PO-24018
+Ocean freight, 4 x 40ft   62,300.00
+Bunker fuel surcharge   1,650.00
+Total Due: USD 63,950.00`],
+["MT103 HCP2611070031.pdf",`SWIFT MT103 PAYMENT CONFIRMATION
+:20: Transaction Reference: HCP2611070031
+:32A: Value Date: 07 Nov 2026
+Settled Amount: USD 63,950.00
+:50K: Ordering Customer: Harborline Credit Partners Fund II
+:59: Beneficiary: Halvorsen Marine Freight AS
+:70: Remittance Information: HMF-5521`],
+["PO-24019.pdf",`PURCHASE ORDER
+PO Number: PO-24019
+PO Date: 2026-10-09
+Supplier: Castellan Steel Supply Inc
+Hot-rolled coil, 180 t at 1,172.44   211,040.00
+Total (USD): 211,040.00`],
+["CS-10477.pdf",`INVOICE
+Seller: Castellan Steel Supply Inc, 900 Mill Street, Gary IN
+Invoice #: CS-10477
+Invoice Date: 10/28/2026
+Purchase Order Ref: PO-24019
+Hot-rolled coil 180 t   211,040.00
+Amount Due: USD 211,040.00`],
+["Fedwire confirmation 1112.pdf",`FEDWIRE FUNDS TRANSFER CONFIRMATION
+Originator: Harborline Credit Partners Fund II
+Beneficiary: Castellan Steel Supply, Inc.
+IMAD: 20261112QMGFT01500107
+Value Date: 11/12/2026
+Amount: USD 207,040.00
+Remittance Info: CS-10477`],
+["PO-24020.pdf",`PURCHASE ORDER
+PO Number: PO-24020
+PO Date: 2026-11-02
+Vendor: Brightwater Agro Exports
+Shelled cashew kernels W320, 9,500 kg   89,775.00
+Total (USD): 89,775.00`],
+["BWA-3390.pdf",`INVOICE
+From: Brightwater Agro Exports
+Invoice Number: BWA-3390
+Invoice Date: 2026-11-24
+PO Ref: PO-24020
+Total Due: USD 89,775.00`],
+["PO-24021.pdf",`PURCHASE ORDER
+PO Number: PO-24021
+PO Date: 2026-10-14
+Vendor: Okafor Logistics Ltd
+Bonded warehousing and drayage, October   34,210.00
+Total (USD): 34,210.00`],
+["OL-7781.pdf",`INVOICE
+From: Okafor Logistics Ltd
+Invoice Number: OL-7781
+Invoice Date: 2026-10-31
+PO Ref: PO-24021
+Total Due: USD 34,210.00`],
+["Fwd OL-7781 resend.pdf",`INVOICE
+From: Okafor Logistics Ltd
+Invoice Number: OL-7781
+Invoice Date: 2026-11-14
+PO Ref: PO-24021
+Total Due: USD 34,210.00
+Second notice`],
+["Fedwire confirmation 1118.pdf",`FEDWIRE FUNDS TRANSFER CONFIRMATION
+Originator: Harborline Credit Partners Fund II
+Beneficiary: Okafor Logistics Ltd
+IMAD: 20261118QMGFT01500233
+Value Date: 11/18/2026
+Amount: USD 34,210.00
+Remittance Info: OL-7781`],
+["PO-24022.pdf",`PURCHASE ORDER
+PO Number: PO-24022
+PO Date: 2026-10-20
+Vendor: Meridian Textile Mills
+Greige cotton fabric, 48,000 m   57,600.00
+Total (USD): 57,600.00`],
+["MTM-2210.pdf",`INVOICE
+From: Meridian Textile Mills
+Invoice Number: MTM-2210
+Invoice Date: 2026-11-05
+PO Ref: PO-24022
+Total Due: USD 57,600.00`],
+["Fedwire confirmation 1121.pdf",`FEDWIRE FUNDS TRANSFER CONFIRMATION
+Originator: Harborline Credit Partners Fund II
+Beneficiary: Atlas General Trading FZE
+Beneficiary Bank: Emirates NBD
+IMAD: 20261121QMGFT01500318
+Value Date: 11/21/2026
+Amount: USD 57,600.00
+Remittance Info: MTM-2210`],
+["Fedwire confirmation 1125.pdf",`FEDWIRE FUNDS TRANSFER CONFIRMATION
+Originator: Harborline Credit Partners Fund II
+Beneficiary: Pinecrest Packaging Co
+IMAD: 20261125QMGFT01500402
+Value Date: 11/25/2026
+Amount: USD 12,480.00
+Remittance Info: Q4 packaging supplies`]];
+
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+const iso=(y,m,d)=>`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+function parseDate(s){if(!s)return null;s=String(s);let m;
+  if(m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))return iso(m[1],m[2],m[3]);
+  if(m=s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/))return iso(m[3].length==2?'20'+m[3]:m[3],m[1],m[2]);
+  if((m=s.match(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?,?\s+(\d{4})/))&&MON[m[2].toLowerCase()])return iso(m[3],MON[m[2].toLowerCase()],m[1]);
+  if((m=s.match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/))&&MON[m[1].toLowerCase()])return iso(m[3],MON[m[1].toLowerCase()],m[2]);
+  return null}
+function parseAmt(v){if(v==null||v==='')return null;if(typeof v==='number')return isNaN(v)?null:Math.abs(v);const n=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(n)?null:Math.abs(n)}
+const grab=(t,re)=>{const m=t.match(re);return m?m[1].trim():null};
+const cleanParty=s=>s?s.split(/,\s*\d/)[0].replace(/\s{2,}/g,' ').trim().slice(0,80)||null:null;
+const ccy=s=>{if(!s)return null;s=String(s).toUpperCase();return{'$':'USD','US$':'USD','€':'EUR','£':'GBP'}[s]||s};
+function classify(t){const top=t.split('\n').filter(l=>l.trim()).slice(0,2).join(' ').toLowerCase(),head=t.slice(0,500).toLowerCase();
+  for(const s of[top,head]){if(/purchase order\b(?!\s*ref)/.test(s))return'po';if(/\b(wire|fedwire|swift|mt103|funds transfer|payment confirmation|remittance advice)\b/.test(s))return'wire';if(/\binvoice\b/.test(s))return'invoice';if(/\b(imad|uetr)\b|beneficiary/.test(s))return'wire'}
+  return'unknown'}
+const ID='([A-Z0-9][A-Z0-9\\-/.]{2,})',RX=p=>new RegExp(p,'i');
+function parseText(text){
+  const t=String(text||'').replace(/\r/g,''),type=classify(t);
+  const f={type,number:null,poRef:null,invRef:null,party:null,date:null,currency:null,amount:null};
+  if(type==='po'){f.number=grab(t,RX('\\b(?:PO|Purchase Order)\\s*(?:Number|No\\b\\.?|#)\\s*:?\\s*'+ID));f.party=grab(t,/(?:Vendor|Supplier)(?: Name)?\s*:\s*(.+)/i);f.date=grab(t,/(?:PO Date|Order Date|Date)\s*:\s*(.+)/i)}
+  else if(type==='invoice'){f.number=grab(t,RX('Invoice\\s*(?:Number|No\\b\\.?|#)\\s*:?\\s*'+ID));f.poRef=grab(t,RX('\\b(?:PO|Purchase Order)\\s*(?:Ref(?:erence)?|Number|No\\b\\.?|#)\\s*:?\\s*'+ID));f.party=grab(t,/(?:Bill From|From|Seller|Vendor|Supplier|Remit To)\s*:\s*(.+)/i);f.date=grab(t,/Invoice Date\s*:\s*(.+)/i)||grab(t,/\bDate\s*:\s*(.+)/i)}
+  else if(type==='wire'){f.number=grab(t,/(?:IMAD|UETR|OMAD|Fed Reference|Reference No\.?|Transaction (?:ID|Ref(?:erence)?))\s*:?\s*([A-Z0-9][A-Z0-9-]{5,})/i);f.party=grab(t,/Beneficiary(?: Name)?\s*:\s*(.+)/i);f.invRef=grab(t,/(?:Remittance(?: Info(?:rmation)?)?|OBI|Payment Details|Memo)\s*:\s*(.+)/i);f.date=grab(t,/(?:Value Date|Settlement Date|Date)\s*:\s*(.+)/i)}
+  const am=[...t.matchAll(/(grand total|total due|amount due|balance due|settled amount|total|amount)\s*(?:\(\s*([A-Z]{3})\s*\))?\s*:?\s*(USD|EUR|GBP|CAD|CHF|US\$|\$|€|£)?\s*(-?[0-9][0-9,]*\.\d{2})/gi)];
+  if(am.length){const m=am[am.length-1];f.amount=parseAmt(m[4]);f.currency=ccy(m[2]||m[3])}
+  else{const all=[...t.matchAll(/\d{1,3}(?:,\d{3})+\.\d{2}|\d+\.\d{2}/g)].map(m=>parseAmt(m[0]));if(all.length)f.amount=Math.max(...all)}
+  f.currency=f.currency||ccy((t.match(/\b(USD|EUR|GBP|CAD|CHF)\b/)||[])[1]||(/€/.test(t)?'€':/£/.test(t)?'£':null))||'USD';
+  f.party=cleanParty(f.party);f.date=parseDate(f.date);
+  for(const k of['number','poRef'])if(f[k])f[k]=f[k].replace(/[.,;/]+$/,'');
+  f.conf=confidence(f);return f}
+function confidence(f){const need=['type','number','party','date','amount'];if(f.type==='invoice')need.push('poRef');if(f.type==='wire')need.push('invRef');return+(need.filter(k=>f[k]!=null&&f[k]!==''&&f[k]!=='unknown').length/need.length).toFixed(2)}
+const nref=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const SUFX=/\b(inc|incorporated|llc|ltd|limited|co|corp|corporation|company|gmbh|sa|as|plc|fze|pte|bv|ag|the|and)\b/g;
+const ptoks=s=>new Set(String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(SUFX,' ').split(/\s+/).filter(w=>w.length>1));
+function partySim(a,b){const A=ptoks(a),B=ptoks(b);if(!A.size||!B.size)return null;let i=0;A.forEach(w=>{if(B.has(w))i++});return i/Math.min(A.size,B.size)}
+function money(n,c){if(n==null||isNaN(n))return'—';try{return new Intl.NumberFormat('en-US',{style:'currency',currency:c||'USD'}).format(n)}catch(e){return(c||'')+' '+(+n).toFixed(2)}}
+const pct=x=>(x*100).toFixed(1)+'%';
+function reconcile(docs,tolPct,issuesOf){
+  const tol=(+tolPct||0)/100,within=(d,base)=>Math.abs(d)<=Math.max(.01,tol*Math.abs(base));
+  const pos=docs.filter(d=>d.type==='po'),invs=docs.filter(d=>d.type==='invoice'),wires=docs.filter(d=>d.type==='wire');
+  const groups=new Map(),G=k=>{if(!groups.has(k))groups.set(k,{key:k,po:null,dupPos:[],invs:[],wires:[],how:{}});return groups.get(k)};
+  const poK=p=>'PO:'+(nref(p.number)||p.id),poNum=pos.filter(p=>nref(p.number).length>=4);
+  pos.forEach(p=>{const g=G(poK(p));g.po?g.dupPos.push(p):g.po=p});
+  const where=new Map();
+  invs.forEach(i=>{let k=null;const r=nref(i.poRef);if(r&&groups.has('PO:'+r))k='PO:'+r;else{const hay=nref(i.text);const p=poNum.find(p=>hay.includes(nref(p.number)));if(p)k=poK(p)}
+    if(!k)k='INV:'+(nref(i.number)||i.id);const g=G(k);g.invs.push(i);where.set(i.id,g)});
+  const invNums=invs.map(i=>({i,n:nref(i.number)})).filter(x=>x.n.length>=4).sort((a,b)=>b.n.length-a.n.length);
+  wires.forEach(w=>{const hay=nref([w.invRef,w.poRef,w.text].join(' '));let g=null,how='';
+    const hit=invNums.find(x=>hay.includes(x.n));if(hit){g=where.get(hit.i.id);how='ref'}
+    if(!g){const p=poNum.find(p=>hay.includes(nref(p.number)));if(p){g=groups.get(poK(p));how='po'}}
+    if(!g&&w.amount){const c=invs.filter(i=>i.amount&&within(w.amount-i.amount,i.amount)&&(partySim(i.party,w.party)??0)>=.5);if(c.length===1){g=where.get(c[0].id);how='amount'}}
+    if(!g)g=G('WIRE:'+w.id);g.wires.push(w);g.how[w.id]=how});
+  return[...groups.values()].map(g=>{
+    const c=[],add=(lvl,msg)=>c.push({lvl,msg});let open=false;
+    const all=[g.po,...g.invs,...g.wires].filter(Boolean),cur=(all.find(d=>d.currency)||{}).currency||'USD',M=v=>money(v,cur);
+    const seen=new Map();g.invs.forEach(i=>{const k=nref(i.number)||i.id;seen.set(k,(seen.get(k)||[]).concat([i]))});
+    const uniq=[...seen.values()].map(a=>a[0]);
+    const inv=uniq.length?uniq.reduce((s,i)=>s+(i.amount||0),0):null,paid=g.wires.length?g.wires.reduce((s,w)=>s+(w.amount||0),0):null,poAmt=g.po?g.po.amount:null;
+    if(g.po)add('ok',`Purchase order ${g.po.number||''} on file`);else if(g.invs.length)add('exc','Invoice cites no purchase order on file');else add('exc','Payment has no matching invoice or purchase order');
+    g.dupPos.forEach(p=>add('exc',`Purchase order number ${p.number} appears more than once`));
+    if(g.po&&!g.invs.length){if(g.wires.length)add('exc','Payment released before any invoice was received');else{add('warn','Not yet invoiced');open=true}}
+    seen.forEach(a=>{if(a.length>1)add('exc',`Invoice ${a[0].number} received ${a.length} times. Pay it once only`)});
+    if(g.po&&inv!=null&&poAmt!=null){const d=inv-poAmt;if(within(d,poAmt))add('ok','Invoice total agrees with purchase order');else if(d>0)add('exc',`Invoiced ${M(d)} above the purchase order (+${pct(d/poAmt)})`);else{add('warn',`Partly invoiced: ${M(-d)} of the order still to bill`);open=true}}
+    if(g.po)uniq.forEach(i=>{const s=partySim(g.po.party,i.party);if(s!=null&&s<.5)add('exc',`Invoice issuer "${i.party}" is not the PO vendor "${g.po.party}"`);if(i.date&&g.po.date&&i.date<g.po.date)add('warn',`Invoice ${i.number||''} is dated before the purchase order`)});
+    if(uniq.length&&!g.wires.length){add('warn','Awaiting payment');open=true}
+    if(g.wires.length){const base=inv!=null?inv:poAmt;
+      if(base!=null&&paid!=null){const d=paid-base;if(within(d,base))add('ok','Payment agrees with invoice');else add('exc',d<0?`Short paid by ${M(-d)}`:`Overpaid by ${M(d)}`)}
+      const vend=(uniq[0]&&uniq[0].party)||(g.po&&g.po.party);
+      g.wires.forEach(w=>{const s=partySim(vend,w.party);if(s!=null&&s<.5)add('exc',`Wire beneficiary "${w.party}" is not the vendor "${vend}". Verify bank details before release`);
+        if(g.how[w.id]==='amount')add('warn',`Wire ${w.number||''} carries no reference; linked by amount and counterparty`);
+        if(uniq[0]&&w.date&&uniq[0].date&&w.date<uniq[0].date)add('warn','Payment dated before the invoice')})}
+    const curs=new Set(all.map(d=>d.currency).filter(Boolean));if(curs.size>1)add('exc',`Currency mismatch: ${[...curs].join(' / ')}`);
+    if(issuesOf)all.forEach(d=>issuesOf(d).forEach(i=>{if(i.sev!=='low')c.push({lvl:i.sev==='high'?'exc':'warn',msg:`${d.number||d.name}: ${i.title}`,doc:true})}));
+    const exc=c.filter(x=>x.lvl==='exc'),lead=g.po||uniq[0]||g.wires[0],ref=inv!=null?inv:poAmt;
+    return{key:g.key,po:g.po,invs:g.invs,wires:g.wires,checks:c,status:exc.length?'exception':open?'open':'matched',sig:exc.map(x=>x.msg).join('|'),cur,poAmt,inv,paid,
+      variance:paid!=null&&ref!=null?paid-ref:inv!=null&&poAmt!=null?inv-poAmt:null,
+      label:lead?(lead.number||lead.name):'—',party:(g.po&&g.po.party)||(uniq[0]&&uniq[0].party)||(g.wires[0]&&g.wires[0].party)||''}})}
+//LOGIC-END
+
+/* ---------- document checks: problems in one document, before any matching ---------- */
+const tolA=v=>Math.max(.05,Math.abs(v)*.0005);
+const normText=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim();
+const BANK='Asks to change bank or payment details',BANKD='A classic invoice-fraud sign. Confirm the change by phone with a contact you already know before paying.';
+const SIG=[
+ [/\b(new|updated|changed?|different|amended)\s+(bank(ing)?\s+(details|information|account|instructions)|(payment|remittance|wire)\s+(details|instructions|account)|account\s+(details|number))\b/i,'high',BANK,BANKD],
+ [/\b(update|change|amend)\s+(your|our)\s+(records|vendor file|bank|banking|payment details)\b/i,'high',BANK,BANKD],
+ [/\b(bank(ing)?\s+(details|information|account|instructions)|account\s+(details|number)|(payment|remittance|wire)\s+(details|instructions))\s+(have|has)\s+(now\s+)?(been\s+)?(changed|updated|moved)\b/i,'high',BANK,BANKD],
+ [/\b(bitcoin|btc|usdt|ethereum|crypto(currency)?|gift ?cards?|western union|moneygram)\b/i,'high','Asks for an unusual payment method','Trade invoices are paid by bank transfer. Treat requests for crypto, gift cards or money transfer services as fraud until proven otherwise.'],
+ [/\b(urgent(ly)?|immediate(ly)?|asap|final notice|today only|within 24 hours|last reminder)\b/i,'medium','Pressure to pay quickly','Urgency is common in payment fraud. Check the document is genuine before speeding it up.'],
+ [/[\w.+-]+@(gmail|googlemail|yahoo|hotmail|outlook|live|aol|icloud|proton(mail)?|gmx|yandex)\.[a-z.]{2,6}\b/i,'medium','Sent from a personal email address','Suppliers normally invoice from a company domain. Confirm who sent it before paying.']];
+function mathOf(t){const r={items:[],qty:[],sub:null,total:null,tax:0,fees:0,disc:0,paid:false};
+  for(const raw of t.split('\n')){const l=raw.replace(/\s+/g,' ').trim(),m=l.match(/(\d[\d,]*\.\d{2})\)?\s*$/);if(!m)continue;
+    const v=parseAmt(m[1]),lab=l.slice(0,m.index).toLowerCase(),kv=lab.includes(':');
+    if(/\bsub-?\s?total\b/.test(lab)){r.sub=v;continue}
+    if(/\b(grand total|total|amount due|balance due|balance|amount payable|amount|settled)\b/.test(lab)&&(kv||/^(grand total|total|amount due|balance due)\b/.test(lab))){r.total=v;continue}
+    if(/\b(tax|vat|gst|hst|pst)\b/.test(lab)){r.tax+=v;continue}
+    if(/\b(discount|rebate|less)\b/.test(lab)){r.disc+=v;continue}
+    if(/\b(paid|deposit|payment received|credit applied|prepayment)\b/.test(lab)){r.paid=true;continue}
+    if(kv){if(/\b(shipping|freight|delivery|handling|postage|surcharge|fees?)\b/.test(lab))r.fees+=v;continue}
+    if(!/[a-z]{3}/.test(lab))continue;
+    r.items.push({v,line:l});
+    const q=l.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:x|×|@)\s*\$?(\d[\d,]*(?:\.\d+)?)\s+\$?\d[\d,]*\.\d{2}\)?\s*$/i)||l.match(/(?:^|\s)(\d[\d,]*)\s+\$?(\d[\d,]*\.\d{2,4})\s+\$?\d[\d,]*\.\d{2}\)?\s*$/);
+    if(q){const a=parseAmt(q[1]),b=parseAmt(q[2]);if(a&&b&&Math.abs(a*b-v)>tolA(v))r.qty.push({a,b,v,line:l})}}
+  return r}
+function checkDoc(d,ctx){const out=[],seen=new Set(),add=(sev,title,detail)=>{if(seen.has(title))return;seen.add(title);out.push({sev,title,detail,by:'rules'})};
+  const t=d.text||'',M=v=>money(v,d.currency),inv=d.type==='invoice',po=d.type==='po',wire=d.type==='wire',now=today();
+  if(d.type==='unknown')add('medium','Could not tell what kind of document this is',`Set its type in Edit fields${SAMPLE?', or review it with AI':''} so it joins matching.`);
+  if(!t.trim()&&(d.image||d.scanned)&&d.via!=='ai'&&d.via!=='manual')add('medium','No readable text',SAMPLE?'This is a photo or scanned page. Review it with AI, or type the fields in.':'This is a photo or scanned page. Type its fields in with Edit fields.');
+  if(inv||po||wire){
+    if(!d.number)add(inv?'high':'medium',`No ${inv?'invoice':po?'purchase order':'payment reference'} number found`,'Without a number it cannot be matched or checked for duplicates. Add it in Edit fields.');
+    if(d.amount==null)add('high','No amount found','Add the total in Edit fields.');else if(d.amount===0)add('high','Amount is zero','Check whether this is a credit note or a mistake.');
+    if(!d.party)add('medium',`No ${wire?'beneficiary':'vendor'} name found`,'Add the counterparty in Edit fields.');
+    if(!d.date)add('medium','No date found','Add the document date in Edit fields.');
+    else if(d.date>now)add('medium','Dated in the future',`It is dated ${d.date}, after today.`);
+    else if(inv&&(Date.parse(now)-Date.parse(d.date))/864e5>365)add('low','More than a year old',`Dated ${d.date}. Check it has not been paid already.`)}
+  if(inv){const due=parseDate(grab(t,/(?:due date|payment due|pay by|due on)\s*:?\s*(.+)/i));if(due&&d.date&&due<d.date)add('medium','Due date is before the invoice date',`Invoice dated ${d.date}, due ${due}.`)}
+  if(wire&&!d.invRef)add('medium','No remittance reference','The payment does not say which invoice it pays, so it can only be matched by amount and name.');
+  if((inv||po)&&t&&d.via!=='sync'){const m=mathOf(t),sum=m.items.reduce((s,x)=>s+x.v,0);
+    m.qty.forEach(q=>add('high','Quantity times price is wrong',`"${q.line.slice(0,70)}": ${q.a.toLocaleString()} × ${q.b.toLocaleString()} = ${M(q.a*q.b)}, but the line says ${M(q.v)}.`));
+    if(m.items.length&&m.sub!=null&&Math.abs(sum-m.sub)>tolA(m.sub))add('high',"Line items don't add up to the subtotal",`${plural(m.items.length,'line')} add up to ${M(sum)}; the subtotal says ${M(m.sub)} (off by ${M(Math.abs(sum-m.sub))}).`);
+    const base=m.sub!=null?m.sub:m.items.length?sum:null;
+    if(base!=null&&m.total!=null&&!m.paid){const exp=base+m.tax+m.fees-m.disc,diff=m.total-exp;
+      if(Math.abs(diff)>tolA(m.total))add(m.items.length>=2||m.sub!=null?'high':'medium',"Total doesn't match the figures above it",`${m.sub!=null?'Subtotal':'Line items'} ${M(base)}${m.tax?` + tax ${M(m.tax)}`:''}${m.fees?` + charges ${M(m.fees)}`:''}${m.disc?` − discounts ${M(m.disc)}`:''} = ${M(exp)}, but the total says ${M(m.total)} (off by ${M(Math.abs(diff))}).`)}
+    if(m.tax&&base>0&&m.tax/base>.3)add('medium','Unusually high tax',`Tax is ${pct(m.tax/base)} of the subtotal.`)}
+  SIG.forEach(([re,sev,title,detail])=>{if(re.test(t))add(sev,title,detail)});
+  const cs=new Set(t.match(/\b(USD|EUR|GBP|CAD|CHF|JPY|AUD|CNY|INR|AED|SGD|HKD)\b/g)||[]);if(cs.size>1&&d.via!=='sync')add('medium','Mentions more than one currency',`${[...cs].join(', ')} all appear. Check which one the amount is in.`);
+  const nt=normText(t),twins=nt.length>60?(ctx.text.get(nt)||[]).filter(x=>x!==d):[];if(twins.length)add('high','Exact copy of another document',`Same text as ${twins[0].name}. Delete one so it is not paid twice.`);
+  if(inv&&d.amount){const x=(ctx.amt.get(Math.round(d.amount*100))||[]).find(x=>x!==d&&nref(x.number)!==nref(d.number)&&(partySim(x.party,d.party)??0)>=.5);
+    if(x)add('medium','Same vendor and amount as another invoice',`${x.number||x.name} is also ${M(d.amount)} from ${x.party}. Make sure this is not the same bill under a new number.`)}
+  if((inv||wire)&&d.amount>=10000&&d.amount%1000===0)add('low','Round-number amount',`${M(d.amount)} is a round figure. Usually fine; worth a glance on large payments.`);
+  if(d.via==='rules'&&d.type!=='unknown'&&d.conf<.6)add('low','Some fields could not be read','Check the fields in Edit fields.');
+  return out}
+function computeIssues(docs){const text=new Map(),amt=new Map(),push=(m,k,d)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(d)};
+  docs.forEach(d=>{const n=normText(d.text);if(n.length>60)push(text,n,d);if(d.type==='invoice'&&d.amount)push(amt,Math.round(d.amount*100),d)});
+  const out=new Map(),rk={high:0,medium:1,low:2};
+  docs.forEach(d=>{const ai=d.ai&&Array.isArray(d.ai.issues)?d.ai.issues.map(i=>Object.assign({by:'ai'},i)):[];out.set(d.id,checkDoc(d,{text,amt}).concat(ai).sort((a,b)=>rk[a.sev]-rk[b.sev]))});
+  return out}
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const KEY='tranchesync.v1',BLOBS=new Map(),FIELDS=['type','number','poRef','invRef','party','date','currency','amount'];
+const TYPE={po:'Purchase order',invoice:'Invoice',wire:'Bank wire',unknown:'Unclassified'};
+const ICON=n=>`<svg class="i"><use href="#i-${n}"/></svg>`;
+const TIERS=[
+ {id:'personal',name:'Personal',m:15,y:144,inc:100,over:null,who:'Small business owners and bookkeepers',feat:['100 documents a month','Receipt-to-bank and card statement matching','Basic discrepancy flags','1 seat, email support']},
+ {id:'business',name:'Business',m:99,y:950,inc:500,over:.25,who:'Finance teams and community banks',feat:['500 documents, then $0.25 each','Invoice to PO to payment matching','Exception queue and activity log','1 ledger sync, up to 3 seats']},
+ {id:'pro',name:'Institutional Pro',m:900,y:null,inc:3000,over:.40,who:'Private credit, factoring and trade finance desks',feat:['3,000 documents, then $0.40 each','Full three-way matching with approvals','Multi-ledger and inbox sync, 15 seats','Cryptographic audit trail and onboarding']}];
+const TPL={
+ po:`PURCHASE ORDER\nPO Number: PO-24023\nPO Date: 2026-12-01\nVendor: Lumen Optics GmbH\nFibre splice enclosures, 400 units   18,400.00\nTotal (USD): 18,400.00`,
+ invoice:`INVOICE\nFrom: Lumen Optics GmbH\nInvoice Number: LO-90411\nInvoice Date: 2026-12-04\nPO Ref: PO-24023\nTotal Due: USD 18,400.00`,
+ wire:`FEDWIRE FUNDS TRANSFER CONFIRMATION\nOriginator: Harborline Credit Partners Fund II\nBeneficiary: Lumen Optics GmbH\nIMAD: 20261207QMGFT01500517\nValue Date: 12/07/2026\nAmount: USD 18,400.00\nRemittance Info: LO-90411`};
+const TITLES={home:'Home',board:'Reconciliation',exceptions:'Exceptions',documents:'Documents',audit:'Audit trail',integrations:'Integrations',billing:'Plans and billing',preferences:'Preferences'};
+let S=null,R=[],view='home',chain=Promise.resolve(),SAMPLE=null,IMG_OK=false,armed=null,period='m';
+/* app runtime: last saved snapshot, account storage, desktop app, file saving */
+let lastLocal=null,freshLoad=false,DESK=null,DL=null,appState='unavailable',badgeN=-1,wsRef=null,ISS=new Map(),reviewing=null;
+const issuesOf=d=>ISS.get(d.id)||[];
+const groupOf=d=>R.find(g=>g.po===d||g.invs.includes(d)||g.wires.includes(d));
+const SEV={high:'High',medium:'Check',low:'Minor'};
+function issueList(is,empty){return is.length?`<ul class="iss">${is.map(i=>`<li class="${i.sev}"><span class="sv">${SEV[i.sev]}</span><div><b>${esc(i.title)}</b>${i.by==='ai'?' <span class="tag">AI</span>':''}${i.detail?`<div class="small mute">${esc(i.detail)}</div>`:''}</div></li>`).join('')}</ul>`:`<p class="small mute" style="margin:0">${esc(empty||'No problems found.')}</p>`}
+const aiSum=d=>d.ai&&d.ai.summary?`<p class="aisum"><svg class="i"><use href="#i-spark"/></svg><span>${esc(d.ai.summary)}</span></p>`:'';
+const cloud={on:false,state:'',busy:false,again:false,dirty:false,timer:0,tries:0,written:{},rev:null,at:null,err:''};
+const cap=async n=>{for(let i=0;i<60&&!(window.claude&&window.claude.use);i++)await new Promise(r=>setTimeout(r,100));try{return window.claude&&window.claude.use?await window.claude.use(n):null}catch(e){return null}};
+const today=()=>{const d=new Date();return iso(d.getFullYear(),d.getMonth()+1,d.getDate())};
+function typeOf(v,def){const s=String(v||'').toLowerCase().replace(/[^a-z]/g,'');if(!s)return def;
+  if(/purchord|purchaseorder|^po$/.test(s))return'po';
+  if(/vendpymt|billpayment|payment|spend|transfer|check|cheque|wire|banktransaction|^ach|expense|debit|credit/.test(s))return'wire';
+  if(/vendbill|^bills?$|accpay|invoice|custinvc|accrec/.test(s))return'invoice';return def}
+function makeDoc(name,text,extra){return Object.assign({id:uid(),name,text:String(text||'').slice(0,20000),via:'rules',added:new Date().toISOString()},parseText(text),extra||{})}
+async function sha(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return'unavailable'}}
+function log(action,detail){chain=chain.then(async()=>{const prev=S.audit.length?S.audit[S.audit.length-1].hash:'GENESIS',t=new Date().toISOString();S.audit.push({t,action,detail,prev,hash:await sha(prev+'|'+t+'|'+action+'|'+detail)});save();renderAudit()})}
+const persisted=()=>{const{updated,...rest}=S;return JSON.stringify(rest)};
+function save(){const j=persisted();if(j===lastLocal)return;lastLocal=j;S.updated=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}cloudSoon()}
+function fresh(){return{docs:SAMPLE_DOCS.map(([n,t])=>makeDoc(n,t,{src:'sample'})),res:{},audit:[],tier:'trial',trialUsed:0,tol:.5,autoAi:true}}
+/* free trial: one document check for anyone who has not chosen a plan; sample and example documents are free */
+function migrate(){if(!S.planChosen&&S.tier!=='trial'&&!S.audit.some(e=>e.action==='Plan changed')){S.tier='trial';S.trialUsed=Math.max(S.trialUsed||0,S.docs.filter(d=>!d.src).length)}S.trialUsed=S.trialUsed||0}
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.docs)){S=fresh();freshLoad=true;log('Workspace created',`Sample batch of ${S.docs.length} documents loaded`)}else{S.res=S.res||{};S.audit=Array.isArray(S.audit)?S.audit:[];migrate();lastLocal=persisted()}
+try{if(localStorage.getItem('ts.rail')==='1')document.body.classList.add('rail')}catch(e){}
+const byId=id=>S.docs.find(d=>d.id===id);
+const resOf=g=>{const r=S.res[g.key];return r&&r.sig===g.sig?r.status:null};
+const rank=g=>g.status==='exception'?(resOf(g)==='approved'?3:resOf(g)==='rejected'?2:0):g.status==='open'?1:3;
+const TRIAL={id:'trial',name:'Free trial',m:0,y:null,inc:1,over:null};
+const onTrial=()=>S.tier==='trial',trialLeft=()=>Math.max(0,TRIAL.inc-(S.trialUsed||0));
+const tier=()=>onTrial()?TRIAL:TIERS.find(t=>t.id===S.tier)||TIERS[1];
+let pending=null;
+function paywall(p){pending=p||null;const n=p&&p.files?p.files.length:p&&p.text?1:0;
+  $('#payMsg').textContent=`Your free trial covered ${plural(TRIAL.inc,'document check')}, with the rule checks and an AI review. Choose a plan to ${n?'add '+plural(n,'more document')+' now':'keep adding documents'}.`;
+  $('#payPlans').innerHTML=TIERS.map(x=>`<button class="ppb${x.id==='business'?' rec':''}" data-pay="${x.id}"><b>${x.name}${x.id==='business'?' <span class="tag">Most teams</span>':''}</b><span class="small mute">$${x.m.toLocaleString()} a month · ${x.inc.toLocaleString()} documents</span></button>`).join('');
+  if(!$('#pay').open)$('#pay').showModal()}
+function choosePlan(id){const nt=TIERS.find(x=>x.id===id);if(!nt)return;S.tier=id;S.planChosen=true;log('Plan changed',nt.name);render();toast(`You are now on ${nt.name}`)}
+function compact(n){try{return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:1}).format(n)}catch(e){return'$'+Math.round(n)}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3800)}
+const busy=m=>{$('#busy').textContent=m||'';if(m)toast(m)};
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+
+function badge(g){const r=resOf(g);if(g.status==='exception'){if(r==='approved')return'<span class="st ok">Approved override</span>';if(r==='rejected')return'<span class="st rej">Rejected</span>';return'<span class="st exc">Exception</span>'}return g.status==='open'?'<span class="st open">Open</span>':'<span class="st ok">Matched</span>'}
+function docCard(d){return`<div class="dc"><div><b>${esc(d.number||'No number')}</b></div><div class="small mute" style="word-break:break-word">${esc(d.name)}</div><div class="small">${esc(d.party||'No counterparty')} · ${esc(d.date||'no date')}</div><div style="font-variant-numeric:tabular-nums;font-weight:600">${money(d.amount,d.currency)}</div><button class="link" data-edit="${esc(d.id)}">Edit fields</button></div>`}
+function resolveBox(g){if(g.status!=='exception')return'';const r=S.res[g.key];
+  if(r&&r.sig===g.sig)return`<div class="rb"><div><b>${r.status==='approved'?'Approved':'Rejected'}</b> <span class="small mute">${esc(new Date(r.t).toLocaleString())}</span></div><div>${esc(r.note)}</div><div><button data-reopen="${esc(g.key)}">Reopen</button></div></div>`;
+  return`<div class="rb"><label class="small mute">Reviewer note, required to approve<textarea rows="2" placeholder="Why this is acceptable, and who confirmed it"></textarea></label><div class="row"><button class="pri" data-approve="${esc(g.key)}">Approve override</button><button class="red" data-reject="${esc(g.key)}">Reject and hold payment</button></div></div>`}
+const checkList=cs=>`<ul class="checks">${cs.map(c=>`<li class="${c.lvl}"><span class="mk" aria-label="${c.lvl}">${c.lvl==='ok'?'✓':c.lvl==='exc'?'✕':'!'}</span><span>${esc(c.msg)}</span></li>`).join('')}</ul>`;
+function detail(g){const col=(t,l)=>`<div class="leg"><h4>${t}</h4>${l.length?l.map(docCard).join(''):'<p class="small mute" style="margin:4px 0">None on file</p>'}</div>`;
+  return`<div class="legs">${col('Purchase order',g.po?[g.po]:[])}${col('Invoice',g.invs)}${col('Bank wire',g.wires)}</div>${checkList(g.checks)}${resolveBox(g)}`}
+
+function renderSum(){const ok=R.filter(g=>g.status==='matched'||resOf(g)==='approved'),exc=R.filter(g=>g.status==='exception'&&!resOf(g)),open=R.filter(g=>g.status==='open'),unk=S.docs.filter(d=>d.type==='unknown').length;
+  $('#sum').innerHTML=[[S.docs.length,'Documents'+(unk?`, ${unk} unclassified`:'')],[compact(ok.reduce((s,g)=>s+(g.paid||0),0)),'Reconciled and paid'],[R.length?Math.round(ok.length/R.length*100)+'%':'—','Cleared automatically'],[open.length,'Open, awaiting a leg'],[exc.length,'Exceptions to review',exc.length>0]]
+    .map(([v,l,a])=>`<div class="stat${a?' alert':''}"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+  const n=exc.length+unk;$('#cExc').textContent=n||'';$('#tExc').textContent=n||'';$('#cDocs').textContent=S.docs.length||'';dockBadge(n);
+  $('#sampleNote').hidden=!S.docs.some(d=>d.src==='sample');
+  const t=tier(),used=onTrial()?S.trialUsed:S.docs.length;$('#acctPlan').textContent=t.name.replace('Institutional ','');
+  $('#acctUsage').innerHTML=`<div class="meter${used>t.inc?' over':''}"><i style="width:${Math.min(100,used/t.inc*100)}%"></i></div><div class="small">${onTrial()?`${Math.min(used,t.inc)} of ${plural(t.inc,'free document check')} used`:`${used.toLocaleString()} of ${t.inc.toLocaleString()} documents on ${t.name}`}</div>`;
+  $('#promo').hidden=!!S.promoOff||S.tier==='pro';$('#promoT').textContent=onTrial()?(trialLeft()?'Free trial':'Free trial used'):'Go Institutional Pro';$('#promoD').textContent=onTrial()?(trialLeft()?'Your first document check is free. Pick a plan to check more.':'Pick a plan to keep checking documents.'):'3,000 documents a month, approval workflows and the full audit trail.';
+  const tn=$('#trialNote');tn.hidden=!onTrial();tn.innerHTML=trialLeft()?'<b>Free trial:</b> your first document check is free, with the rule checks and an AI review.':'<b>Your free document check is used.</b> <a href="#billing">Choose a plan</a> to add more documents.';
+  const top=R.filter(g=>g.status==='exception'&&!resOf(g)).slice(0,4);
+  $('#attn').innerHTML=top.length?top.map(g=>`<a class="att" href="#exceptions"><div><b>${esc(g.label)}</b> <span class="mute">${esc(g.party)}</span><div class="small mute">${esc((g.checks.find(c=>c.lvl==='exc')||{}).msg||'')}</div></div><div>${badge(g)}</div></a>`).join(''):'<p class="empty" style="padding:18px 0">Nothing needs a decision right now.</p>'}
+function renderBoard(){$('#board').innerHTML=R.length?R.map(g=>{const on=S.openKey===g.key,v=g.variance;
+  return`<tr class="g${on?' on':''}" data-k="${esc(g.key)}" tabindex="0" aria-expanded="${on}"><td><b>${esc(g.label)}</b><div class="small mute">${g.po?'PO':'No PO'} · ${plural(g.invs.length,'invoice')} · ${plural(g.wires.length,'wire')}</div></td><td>${esc(g.party||'—')}</td><td class="num">${money(g.poAmt,g.cur)}</td><td class="num">${money(g.inv,g.cur)}</td><td class="num">${money(g.paid,g.cur)}</td><td class="num${v!=null&&Math.abs(v)>=.01?' neg':''}">${v==null?'—':(v>0?'+':'')+money(v,g.cur)}</td><td>${badge(g)}</td></tr>`+(on?`<tr class="det"><td colspan="7">${detail(g)}</td></tr>`:'')}).join('')
+  :'<tr><td colspan="7" class="empty">No documents yet. Add some from Home.</td></tr>'}
+function renderExc(){const ex=R.filter(g=>g.status==='exception'),pend=ex.filter(g=>!resOf(g)),done=ex.filter(g=>resOf(g)),unk=S.docs.filter(d=>d.type==='unknown');
+  const card=g=>`<article class="xc"><div class="xh"><b>${esc(g.label)}</b><span class="mute">${esc(g.party)}</span>${badge(g)}</div>${checkList(g.checks.filter(c=>c.lvl!=='ok'))}${resolveBox(g)}<button class="link" data-goto="${esc(g.key)}">Show on reconciliation board</button></article>`;
+  $('#exc').innerHTML=`<h2 class="sec" style="margin-top:0">Waiting for a decision</h2>`+(pend.length?pend.map(card).join(''):'<div class="xc empty">No exceptions waiting. Everything that disagrees has a decision.</div>')
+   +(unk.length?`<h2 class="sec">Unclassified documents</h2>${unk.map(d=>`<article class="xc"><div class="xh" style="margin-bottom:12px"><b>${esc(d.name)}</b></div>${issueList(issuesOf(d))}<div class="row" style="margin-top:12px"><button data-edit="${esc(d.id)}">Edit fields</button>${SAMPLE?`<button data-review="${esc(d.id)}">Review with AI</button>`:''}</div></article>`).join('')}`:'')
+   +(done.length?`<h2 class="sec">Decided</h2>${done.map(card).join('')}`:'')}
+function renderDocs(){$('#docs').innerHTML=S.docs.length?S.docs.map(d=>{const refs=[d.poRef&&'PO '+d.poRef,d.invRef&&'Remit '+d.invRef].filter(Boolean).join(' · ');
+  return`<tr><td style="word-break:break-word">${esc(d.name)}</td><td>${TYPE[d.type]||'Unclassified'}</td><td>${esc(d.number||'—')}</td><td class="small">${esc(refs)}</td><td>${esc(d.party||'—')}</td><td style="white-space:nowrap">${esc(d.date||'—')}</td><td class="num">${money(d.amount,d.currency)}</td><td class="small"><span${d.conf<.8&&d.via!=='manual'?' class="neg"':''}>${esc({rules:'Rules',ai:'AI',manual:'Edited',sheet:'Sheet row',sync:d.from||'Synced'}[d.via]||d.via)} ${d.via==='manual'?'':Math.round((d.conf||0)*100)+'%'}</span></td><td>${probCell(d)}</td><td style="white-space:nowrap"><button class="link" data-edit="${esc(d.id)}">Edit</button>${SAMPLE&&reviewing!==d.id?` · <button class="link" data-review="${esc(d.id)}">Review</button>`:''}</td></tr>`}).join('')
+  :'<tr><td colspan="10" class="empty">No documents.</td></tr>'}
+function probCell(d){if(reviewing===d.id)return'<span class="small mute">Reviewing…</span>';const is=issuesOf(d),h=is.filter(i=>i.sev==='high').length,m=is.filter(i=>i.sev==='medium').length;
+  return h?`<span class="st exc">${h} high</span>`:m?`<span class="st open">${m} to check</span>`:`<span class="small mute">None${d.ai?', AI checked':''}</span>`}
+function renderAudit(){if(!S)return;$('#audit').innerHTML=S.audit.slice().reverse().map(e=>`<tr><td style="white-space:nowrap">${esc(new Date(e.t).toLocaleString())}</td><td>${esc(e.action)}</td><td class="small">${esc(e.detail)}</td><td><code>${esc(e.hash.slice(0,12))}</code></td></tr>`).join('')||'<tr><td colspan="4" class="empty">No entries.</td></tr>'}
+function renderBilling(){const t=tier(),ix=TIERS.indexOf(t),used=onTrial()?S.trialUsed:S.docs.length,over=Math.max(0,used-t.inc),ai=S.docs.filter(d=>d.via==='ai').length;
+  $$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.period===period));
+  $('#trialBanner').hidden=!onTrial();$('#trialBanner').innerHTML=onTrial()?`<b>You are on the free trial.</b> <span class="mute">${Math.min(S.trialUsed,1)} of ${plural(TRIAL.inc,'free document check')} used. ${trialLeft()?'Add a document from Home to try it, or choose':'Choose'} a plan below to keep checking documents.</span>`:'';
+  $('#tiers').innerHTML=TIERS.map((x,i)=>{const y=period==='y';const price=y&&x.y?`$${x.y.toLocaleString()}<small> / year</small>`:`$${x.m.toLocaleString()}<small> / month</small>`;
+    const sub=y?(x.y?`Works out to $${(x.y/12).toFixed(0)} a month, ${Math.round((1-x.y/(x.m*12))*100)}% less than monthly`:'Monthly billing only'):(x.y?`Or $${x.y.toLocaleString()} a year`:'Monthly billing');
+    const cur=x.id===t.id;return`<div class="tier${cur?' cur':''}"><div class="row" style="justify-content:space-between"><h3>${x.name}</h3>${cur?'<span class="pill" style="border-color:var(--acc);color:#cfe0ff">Current plan</span>':''}</div><div class="small mute">${x.who}</div><div class="price">${price}</div><div class="small mute">${sub}</div><ul>${x.feat.map(f=>`<li><svg class="i"><use href="#i-check"/></svg><span>${f}</span></li>`).join('')}</ul>${cur?'<button disabled>Your plan</button>':`<button class="${i>ix?'pri':''}" data-tier="${x.id}">${i>ix?'Upgrade':'Switch'} to ${x.name}</button>`}</div>`}).join('');
+  const base=period==='y'&&t.y?t.y/12:t.m,ov=t.over?over*t.over:0;
+  $('#usage').innerHTML=`<div class="row" style="justify-content:space-between"><b>${used.toLocaleString()} of ${t.inc.toLocaleString()} documents</b><span class="small mute">${t.name}</span></div><div class="meter${used>t.inc?' over':''}"><i style="width:${Math.min(100,used/t.inc*100)}%"></i></div>
+   ${t.id==='personal'&&used>t.inc?'<p class="neg small">Over the 100-document cap on Personal. Move to Business to keep processing.</p>':''}
+   <table class="bill" style="margin-top:10px"><tr><td>${t.name} plan${period==='y'&&t.y?' (annual, per month)':''}</td><td class="num">${money(base)}</td></tr><tr><td>Overage: ${over} documents${t.over?` at $${t.over.toFixed(2)}`:''}</td><td class="num">${money(ov)}</td></tr><tr><td class="mute">AI reading, ${ai} documents at about $0.05 (our cost, not billed)</td><td class="num mute">${money(ai*.05)}</td></tr><tr><td>Estimated bill this month</td><td class="num">${money(base+ov)}</td></tr></table>`}
+function renderPrefs(){$('#tol').value=S.tol;$('#autoAi').checked=!!S.autoAi;$('#autoAi').disabled=!SAMPLE;$('#aiNote').textContent=SAMPLE?(IMG_OK?'Claude re-reads hard-to-read documents, including photos and scans, and reviews each new document for problems.':'Claude re-reads hard-to-read documents and reviews each new document for problems; photos need manual entry.'):'AI is not available in this view, so documents are read and checked by rules only.'}
+function docCheck(d){const g=groupOf(d),is=issuesOf(d),hi=is.filter(i=>i.sev==='high').length,md=is.filter(i=>i.sev==='medium').length,busyNow=reviewing===d.id;
+  const verdict=busyNow?'<span class="st open">Claude is reviewing…</span>':hi?`<span class="st exc">${plural(hi,'serious problem')}</span>`:md?`<span class="st open">${plural(md,'thing')} to check</span>`:`<span class="st ok">No problems found</span>`;
+  const match=g?g.checks.filter(c=>c.lvl!=='ok'&&!c.doc).slice(0,3).map(c=>c.msg):[];
+  const empty=d.ai?'No problems found, by the rule checks or the AI review.':SAMPLE?'No problems found by the rule checks. Review it with AI for a closer read.':'No problems found by the rule checks.';
+  return`<article class="dk"><div class="dkh"><div><b>${esc(d.number||d.name)}</b> <span class="mute">${TYPE[d.type]||'Unclassified'}</span><div class="small mute" style="word-break:break-word">${esc(d.party||'No counterparty')} · ${esc(d.date||'no date')} · ${money(d.amount,d.currency)}${d.number?' · '+esc(d.name):''}</div></div>${verdict}</div>
+   ${aiSum(d)}${issueList(is,empty)}${match.length?`<div class="small mute">Matching: ${esc(match.join(' · '))}</div>`:''}
+   <div class="row">${SAMPLE&&!busyNow?`<button data-review="${esc(d.id)}"><span style="display:flex;gap:8px;align-items:center"><svg class="i" style="width:17px"><use href="#i-spark"/></svg>${d.ai?'Review again with AI':'Review with AI'}</span></button>`:''}<button class="link" data-edit="${esc(d.id)}">Edit fields</button>${g?`<button class="link" data-goto="${esc(g.key)}">Show on reconciliation board</button>`:''}</div></article>`}
+function renderCheck(){const ids=(S.last||[]).filter(id=>byId(id));$('#check').hidden=!ids.length;if(!ids.length)return;const docs=ids.slice(-6).reverse().map(byId);
+  $('#checkTitle').textContent=ids.length>1?`Checked ${plural(ids.length,'document')}`:'Document check';
+  $('#checkList').innerHTML=docs.map(docCheck).join('')+(ids.length>6?`<p class="small" style="margin:10px 0 0"><a href="#documents" style="color:var(--acc2)">See all ${ids.length} on Documents</a></p>`:'')}
+function render(){ISS=computeIssues(S.docs);R=reconcile(S.docs,S.tol,issuesOf).sort((a,b)=>rank(a)-rank(b)||String(a.label).localeCompare(String(b.label)));renderSum();renderCheck();renderBoard();renderExc();renderDocs();renderAudit();renderBilling();renderPrefs();save()}
+function show(){const h0=location.hash.slice(1),h=h0==='connect'?'integrations':h0;view=TITLES[h]?h:'home';$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));
+  $$('.ni,.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('#title').textContent=TITLES[view];document.body.classList.remove('drawer');closeMenu();window.scrollTo(0,0);if(view==='integrations')try{renderConnect()}catch(e){}}
+
+/* ---------- ingestion ---------- */
+const LIB={pdfw:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',pdf:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',xlsx:'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',mammoth:'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'};
+const loaded={};
+function need(k){return loaded[k]||(loaded[k]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=LIB[k];s.onload=ok;s.onerror=()=>{loaded[k]=null;no(new Error('could not load the '+k+' reader'))};document.head.appendChild(s)}))}
+function linesFrom(items){const rows=new Map();items.forEach(it=>{if(!it.str||!it.str.trim())return;const y=Math.round(it.transform[5]/3);if(!rows.has(y))rows.set(y,[]);rows.get(y).push(it)});
+  return[...rows.entries()].sort((a,b)=>b[0]-a[0]).map(([,r])=>r.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ')).join('\n')}
+function addDoc(name,text,extra){const d=makeDoc(name,text,extra);S.docs.push(d);if(onTrial()&&!(extra&&extra.src))S.trialUsed=(S.trialUsed||0)+1;log('Document ingested',`${name} read as ${TYPE[d.type]} ${d.number||''} (${Math.round(d.conf*100)}% of fields)`);return d}
+async function readPdf(f,added){await need('pdfw');await need('pdf');const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=LIB.pdfw;
+  const pdf=await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let text='';
+  for(let p=1;p<=Math.min(pdf.numPages,20);p++){const pg=await pdf.getPage(p);text+=linesFrom((await pg.getTextContent()).items)+'\n'}
+  if(text.replace(/\s/g,'').length>=40){added.push(addDoc(f.name,text));return}
+  const pg=await pdf.getPage(1),vp=pg.getViewport({scale:2}),cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;
+  await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  const d=addDoc(f.name,'',{scanned:true});BLOBS.set(d.id,blob);added.push(d)}
+const HEAD=[['type',/^(doc(ument)?\s*)?type$|trans(action)?\s*type|txn\s*type|^tran\s*type/],['poRef',/^po\s*ref|purchase\s*order\s*ref/],['invRef',/remittance|memo|invoice\s*ref|description|details|narrative/],['currency',/^(ccy|currency|cur)$/],['date',/date/],['amount',/amount|total|credit|debit|value/],['party',/vendor|supplier|beneficiary|payee|counterparty|customer|contact|name/],['number',/number|^no\.?$|^num$|^#$|ref\s*no|doc(ument)?\s*(no|num)|tranid|^id$|invoice|^po|reference|^ref|transaction/]];
+const PREF={amount:['amount','total','total amount','invoice total','amount due','gross amount','foreign amount','net amount','amount (usd)'],date:['date','invoice date','txn date','transaction date','bill date','po date','value date','posting date'],
+ number:['num','no.','no','number','invoice number','invoice no.','invoice #','bill no.','bill number','ref no.','document number','doc number','po number','transaction id'],party:['vendor','supplier','name','payee','contact','beneficiary','customer','counterparty','vendor name','supplier name','customer name']};
+function mapHeads(hs){const map={},low=hs.map(h=>String(h).toLowerCase().replace(/\s+/g,' ').trim()),used=new Set();
+  for(const[k,list]of Object.entries(PREF))for(const x of list){const i=low.indexOf(x);if(i>=0&&!used.has(i)){map[k]=hs[i];used.add(i);break}}
+  hs.forEach((h,i)=>{if(used.has(i)||!low[i])return;for(const[k,re]of HEAD)if(!map[k]&&re.test(low[i])){map[k]=h;used.add(i);break}});return map}
+function sheetRows(X,ws){const A=X.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:false}).map(r=>r.map(c=>String(c??'').trim()));let hi=-1;
+  for(let i=0;i<Math.min(A.length,25);i++){const m=mapHeads(A[i]);if(m.amount&&Object.keys(m).length>=3){hi=i;break}if(hi<0&&m.amount)hi=i}
+  if(hi<0)return null;const hs=A[hi].map((h,j)=>h||`Column ${j+1}`),am=hs.indexOf(mapHeads(hs).amount);
+  const rows=A.slice(hi+1).filter(r=>{const first=r.find(c=>c);return first&&!/^total\b/i.test(first)&&parseAmt(r[am])!=null}).map(r=>Object.fromEntries(hs.map((h,j)=>[h,r[j]??''])));
+  return{hs,rows,title:A.slice(0,hi).map(r=>r.join(' ')).join(' ')}}
+async function readSheet(f,added){await need('xlsx');const wb=window.XLSX.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});
+  for(const sn of wb.SheetNames){const ws=wb.Sheets[sn],got=sheetRows(window.XLSX,ws);
+    if(!got){const raw=window.XLSX.utils.sheet_to_csv(ws);if(raw.replace(/[,\s]/g,''))added.push(addDoc(`${f.name} · ${sn}`,raw));continue}
+    const{hs,rows,title}=got;if(!rows.length)continue;const map=mapHeads(hs);
+    const hint=(f.name+' '+sn+' '+title+' '+hs.join(' ')).toLowerCase(),def=/bank|statement|wire|payment|beneficiary|remittance/.test(hint)?'wire':/purchase\s*order|\bpo\b/.test(hint)?'po':/invoice|payable|\bap\b|bill/.test(hint)?'invoice':'unknown';
+    const cap=onTrial()?trialLeft():2000;if(onTrial()&&rows.length>cap)trialCut=true;
+    rows.slice(0,cap).forEach((r,i)=>{const g=k=>map[k]?String(r[map[k]]).trim()||null:null,tv=(g('type')||'').toLowerCase();
+      const type=tv?typeOf(tv,def):def;
+      const d={id:uid(),name:`${f.name} · row ${i+1}`,text:hs.map(h=>`${h}: ${r[h]}`).join('\n').slice(0,20000),via:'sheet',added:new Date().toISOString(),type,number:g('number'),poRef:g('poRef'),invRef:g('invRef'),party:cleanParty(g('party')),date:parseDate(g('date')),currency:ccy(g('currency'))||'USD',amount:parseAmt(g('amount'))};
+      d.conf=confidence(d);S.docs.push(d);if(onTrial())S.trialUsed=(S.trialUsed||0)+1;added.push(d)});
+    log('Spreadsheet ingested',`${f.name} · ${sn}: ${rows.length} rows`)}}
+async function after(added){if(added.length)S.last=added.map(d=>d.id).slice(-50);render();if(!added.length)return;
+  const n=added.reduce((s,d)=>s+issuesOf(d).filter(i=>i.sev!=='low').length,0);
+  toast(`${plural(added.length,'document')} added and checked: ${n?plural(n,'problem')+' found':'no problems found by the rule checks'}`);
+  const low=added.filter(d=>d.via!=='sync'&&(d.conf<.7||d.type==='unknown'||BLOBS.has(d.id)));
+  if(SAMPLE&&S.autoAi){if(low.length)await aiBatch(low);const rv=added.filter(d=>d.via!=='sheet'&&d.via!=='sync').slice(0,10);if(SAMPLE&&rv.length)await reviewBatch(rv)}
+  else if(!SAMPLE&&low.some(d=>BLOBS.has(d.id)))toast('Scanned pages and photos need AI reading, which is not available here. Enter their fields by hand.')}
+let trialCut=false;
+async function ingest(files){if(!files.length)return;const added=[];let i=0;trialCut=false;
+  if(onTrial()&&!trialLeft()){paywall({files});return}
+  for(;i<files.length;i++){const f=files[i];if(onTrial()&&!trialLeft())break;busy(`Reading ${f.name}…`);try{const ext=(f.name.split('.').pop()||'').toLowerCase();
+    if(ext==='pdf')await readPdf(f,added);
+    else if(['csv','xlsx','xls'].includes(ext))await readSheet(f,added);
+    else if(ext==='html'||ext==='htm')added.push(addDoc(f.name,new DOMParser().parseFromString((await f.text()).replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d|table|section)>/gi,'\n').replace(/<\/t[dh]>/gi,'   '),'text/html').body.textContent||''));
+    else if(ext==='docx'){await need('mammoth');added.push(addDoc(f.name,(await window.mammoth.extractRawText({arrayBuffer:await f.arrayBuffer()})).value))}
+    else if(/^(png|jpe?g|webp)$/.test(ext)||(f.type||'').startsWith('image/')){const d=addDoc(f.name,'',{image:true});BLOBS.set(d.id,f);added.push(d)}
+    else added.push(addDoc(f.name,await f.text()))}catch(e){toast(`Could not read ${f.name}: ${e.message||e}`)}}
+  busy('');const rest=files.slice(i);if(rest.length||trialCut)paywall(rest.length?{files:rest}:null);await after(added)}
+
+/* ---------- AI extraction ---------- */
+const PROMPT=`You read one back-office finance document: a purchase order, a supplier invoice, or a bank wire / payment confirmation. Reply with JSON only, no prose:
+{"type":"po"|"invoice"|"wire"|"unknown","number":string|null,"po_ref":string|null,"invoice_ref":string|null,"counterparty":string|null,"date":"YYYY-MM-DD"|null,"currency":"ISO 4217 code"|null,"amount":number|null,"confidence":number}
+number = this document's own identifier (PO number, invoice number, or the wire's IMAD/UETR/transaction reference). po_ref = the purchase order an invoice cites. invoice_ref = the invoice number(s) a wire pays, from its remittance information. counterparty = vendor or supplier for POs and invoices, beneficiary for wires. amount = grand total or settled amount as a plain number. confidence = 0 to 1. Use null for anything not present; never guess.`;
+async function aiExtract(d){if(!SAMPLE)return false;const blob=BLOBS.get(d.id),opts={modelTier:'quick'};let input=PROMPT;
+  if(blob){if(!IMG_OK){toast(`${d.name} is an image and image reading is not available here`);return false}opts.images=[blob];input+='\n\nThe document is the attached image.'}
+  else input+='\n\nDocument text:\n"""\n'+d.text.slice(0,9000)+'\n"""';
+  try{const r=await SAMPLE.json(input,opts);if(!r||typeof r!=='object')throw new Error('empty answer');
+    const before=`${d.type} ${d.number||''}`;
+    d.type=['po','invoice','wire'].includes(r.type)?r.type:'unknown';d.number=r.number||null;d.poRef=r.po_ref||null;d.invRef=r.invoice_ref||null;d.party=cleanParty(r.counterparty);d.date=parseDate(r.date);d.currency=ccy(r.currency)||'USD';d.amount=parseAmt(r.amount);
+    d.conf=Math.max(0,Math.min(1,+r.confidence||confidence(d)));d.via='ai';log('AI extraction',`${d.name}: ${before} → ${d.type} ${d.number||''}, ${money(d.amount,d.currency)}`);return true}
+  catch(e){aiErr(e,'AI reading');throw e}}
+function aiErr(e,what){if(e&&e.code==='not_granted'){SAMPLE=null;refreshAi();toast('AI was not allowed; the rule checks stay on')}else if(e&&e.code==='rate_limited')toast('AI is busy. Try again in a minute');else toast(what+' failed: '+((e&&e.message)||'unknown error'))}
+async function aiBatch(list){list=list.slice(0,25);let n=0;for(const d of list){busy(`AI reading ${++n} of ${list.length}: ${d.name}`);try{await aiExtract(d)}catch(e){break}render()}busy('');render()}
+const REVIEW=`You are a careful accounts-payable auditor on a trade finance desk. Review ONE document for problems before it is paid or financed. Look for:
+- arithmetic errors: quantity times unit price, line items against the subtotal, subtotal plus tax and charges against the total
+- missing or inconsistent information: document numbers, dates, parties, currency, payment terms, a total that differs from the amount in words
+- dates that do not make sense (today is {TODAY})
+- mismatches with the related documents on file: different vendor, amount, currency, quantities or references
+- signs of duplicate billing
+- fraud red flags: new or changed bank details, pressure to pay quickly, personal email addresses, unusual payment methods, a beneficiary who is not the vendor, figures that look altered
+Reply with JSON only, no prose:
+{"summary":"one plain sentence with your verdict","issues":[{"severity":"high"|"medium"|"low","title":"the problem in under 80 characters","detail":"what you saw and what to do, under 240 characters"}]}
+high = must be fixed or confirmed before paying; medium = worth checking; low = minor. Give at most 6 issues, most serious first, and an empty list if you find nothing wrong. Quote amounts and references exactly as written. Report only what the document and the records below show; never guess or invent facts.`;
+async function aiReview(d){if(!SAMPLE)return false;const blob=BLOBS.get(d.id),opts={modelTier:'default'};
+  if(!blob&&!(d.text||'').trim()){toast(`${d.name} has no text to review. Add the file again, or type its fields in.`);return false}
+  if(blob&&!IMG_OK){toast(`${d.name} is an image and image reading is not available here`);return false}
+  const g=groupOf(d),rel=g?[g.po,...g.invs,...g.wires].filter(x=>x&&x!==d):[],same=S.docs.filter(x=>x!==d&&!rel.includes(x)&&(partySim(x.party,d.party)??0)>=.5).slice(0,8);
+  const pick=x=>({file:x.name,type:x.type,number:x.number,po_ref:x.poRef,invoice_ref:x.invRef,counterparty:x.party,date:x.date,currency:x.currency,amount:x.amount});
+  const rules=issuesOf(d).filter(i=>i.by==='rules').map(i=>'- '+i.title).join('\n')||'- none';
+  let input=REVIEW.replace('{TODAY}',today())+`\n\nWhat the app read from this document: ${JSON.stringify(pick(d))}\nProblems the rule checks already found (do not repeat them):\n${rules}\nRelated documents in the same purchase order or payment: ${JSON.stringify(rel.map(pick))}\nOther documents from the same counterparty: ${JSON.stringify(same.map(pick))}`;
+  if(blob){opts.images=[blob];input+='\n\nThe document is the attached image.'}else input+='\n\nDocument text:\n"""\n'+d.text+'\n"""';
+  try{const r=await SAMPLE.json(input,opts);if(!r||typeof r!=='object')throw new Error('empty answer');
+    const issues=(Array.isArray(r.issues)?r.issues:[]).filter(i=>i&&i.title).slice(0,8).map(i=>({sev:['high','medium','low'].includes(i.severity)?i.severity:'medium',title:String(i.title).slice(0,120),detail:String(i.detail||'').slice(0,320)}));
+    d.ai={at:new Date().toISOString(),summary:String(r.summary||'').slice(0,300),issues};
+    log('AI review',`${d.number||d.name}: ${issues.length?plural(issues.length,'problem')+' found':'no problems found'}`);
+    toast(`${d.number||d.name}: ${issues.length?plural(issues.length,'problem')+' found by AI':'AI found no problems'}`);return true}
+  catch(e){aiErr(e,'AI review');throw e}}
+async function reviewBatch(list){if(!SAMPLE){toast('AI review is not available in this view');return}
+  for(const d of list.slice(0,10)){reviewing=d.id;renderCheck();renderDocs();try{await aiReview(d)}catch(e){reviewing=null;break}reviewing=null;render();if(ed.open&&ed.dataset.id===d.id)fillEd(d)}
+  reviewing=null;render()}
+function modeLabel(){return SAMPLE?(S.autoAi?'Rules + AI':'Rules only'):'Rules only'}
+function refreshAi(){$('#aiAll').hidden=!SAMPLE;$('#edAi').hidden=!SAMPLE;$('#edReview').hidden=!SAMPLE;const c=$('#aiChip');c.classList.toggle('on',!!SAMPLE);c.querySelector('span').textContent=SAMPLE?'AI ready':'Rules only';$('#modeLbl').textContent=modeLabel();render()}
+(async()=>{SAMPLE=await cap('sample');if(SAMPLE){try{const l=await SAMPLE.limits();IMG_OK=!!(l&&l.images)}catch(e){}}refreshAi()})();
+
+/* ---------- account storage: each person's workspace, private to them ---------- */
+const CHUNK=180000,ENC=new TextEncoder();
+function chunks(arr){const out=[];let cur=[],size=0;for(const x of arr){const n=ENC.encode(JSON.stringify(x)).length+1;if(cur.length&&size+n>CHUNK){out.push(cur);cur=[];size=0}cur.push(x);size+=n}if(cur.length)out.push(cur);return out}
+function setSync(){const at=cloud.at?' at '+cloud.at.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
+  const t=cloud.err||(cloud.on?(cloud.busy?'Saving to your TrancheSync account…':`Saved privately to your TrancheSync account${at}. Only you can see it.`):cloud.state==='connecting'?'Connecting to your TrancheSync account…':'Kept in this browser only.');
+  $('#syncNote').textContent=t;$('#acctSync').textContent=t}
+function cloudSoon(){if(!cloud.on)return;cloud.dirty=true;clearTimeout(cloud.timer);cloud.timer=setTimeout(cloudSync,1200)}
+async function cloudSync(){if(!cloud.on)return;if(cloud.busy){cloud.again=true;return}cloud.busy=true;cloud.again=false;cloud.dirty=false;setSync();
+  try{await chain;const rev=uid(),parts={docs:chunks(S.docs),audit:chunks(S.audit)};
+    for(const k of['docs','audit']){const col=wsRef.collection(k),prev=cloud.written[k]||[];
+      for(let i=0;i<parts[k].length;i++){const j=JSON.stringify(parts[k][i]);if(prev[i]!==j){await col.doc('c'+i).set({items:parts[k][i]});prev[i]=j}}
+      for(let i=parts[k].length;i<prev.length;i++)await col.doc('c'+i).delete();
+      prev.length=parts[k].length;cloud.written[k]=prev}
+    await wsRef.set({v:1,rev,updated:S.updated||'',tier:S.tier,tol:S.tol,autoAi:!!S.autoAi,promoOff:!!S.promoOff,openKey:S.openKey||null,last:Array.isArray(S.last)?S.last.slice(-50):[],
+      trialUsed:S.trialUsed||0,planChosen:!!S.planChosen,sync:S.sync||{},cxSel:S.cxSel||{},res:Object.entries(S.res).map(([k,r])=>Object.assign({k},r)),docsN:parts.docs.length,auditN:parts.audit.length});
+    cloud.rev=rev;cloud.at=new Date();cloud.err='';cloud.tries=0}
+  catch(e){cloudFail(e)}
+  finally{cloud.busy=false;setSync();if(cloud.again&&cloud.on)cloudSoon()}}
+function cloudFail(e){const c=e&&e.code;cloud.dirty=true;
+  if(c==='quota_exceeded')cloud.err='Your account storage for TrancheSync is full. Delete some documents to keep saving; changes stay in this browser meanwhile.';
+  else if((c==='resource_exhausted'||c==='unavailable')&&cloud.tries<3){cloud.tries++;cloud.err='Saving paused for a moment; it will retry.';clearTimeout(cloud.timer);cloud.timer=setTimeout(cloudSync,c==='unavailable'?3000+Math.random()*3000:30000)}
+  else if(c==='resource_exhausted'||c==='unavailable')cloud.err='Could not reach your TrancheSync account. Changes are kept in this browser and will save with your next change.';
+  else{cloud.on=false;cloud.err=''}}
+async function cloudLoad(){const s=await wsRef.get();if(!s.exists)return null;const w=JSON.parse(JSON.stringify(s.data()));
+  const part=async(k,n)=>{const snaps=await Promise.all(Array.from({length:Math.max(0,+n||0)},(_,i)=>wsRef.collection(k).doc('c'+i).get()));const raw=[],items=[];
+    snaps.forEach(x=>{const b=x.exists?x.data():null,it=b&&Array.isArray(b.items)?JSON.parse(JSON.stringify(b.items)):[];raw.push(JSON.stringify(it));items.push(...it)});return{raw,items}};
+  const[d,a]=await Promise.all([part('docs',w.docsN),part('audit',w.auditN)]);return{w,docs:d.items,audit:a.items,raw:{docs:d.raw,audit:a.raw}}}
+function adopt(c){const w=c.w,extra=freshLoad?S.docs.filter(d=>d.src!=='sample'):[];
+  S={docs:c.docs.concat(extra),audit:c.audit,res:Object.fromEntries((w.res||[]).filter(r=>r&&r.k).map(({k,...r})=>[k,r])),tier:w.tier||'business',tol:typeof w.tol==='number'?w.tol:.5,autoAi:w.autoAi!==false,promoOff:!!w.promoOff,openKey:w.openKey||null,last:Array.isArray(w.last)?w.last:[],trialUsed:+w.trialUsed||0,planChosen:!!w.planChosen,sync:w.sync&&typeof w.sync==='object'?w.sync:{},cxSel:w.cxSel&&typeof w.cxSel==='object'?w.cxSel:{},updated:w.updated||''};migrate();
+  cloud.written=c.raw;cloud.rev=w.rev;lastLocal=persisted();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(extra.length)log('Documents merged',`${plural(extra.length,'document')} added on this device before the saved workspace loaded`);
+  render()}
+(async()=>{const[db,user]=await Promise.all([cap('db'),cap('user')]);let id=null;try{id=user?await user.id():null}catch(e){}
+  if(!db||!id){setSync();return}
+  try{wsRef=db.doc('data/users/'+id+'/ws')}catch(e){setSync();return}
+  cloud.state='connecting';setSync();
+  const slow=setTimeout(()=>{cloud.err='Your TrancheSync account is not answering yet. Changes are kept in this browser for now.';setSync()},10000);
+  let c=null;for(let i=0;;i++){try{c=await cloudLoad();break}catch(e){if(i||!e||e.code!=='unavailable'){clearTimeout(slow);cloud.state='';cloud.err='';setSync();return}await new Promise(r=>setTimeout(r,2000+Math.random()*2000))}}
+  clearTimeout(slow);cloud.on=true;cloud.state='';cloud.err='';
+  if(c&&(freshLoad||(c.w.updated||'')>(S.updated||''))){const wasFresh=freshLoad;adopt(c);toast(wasFresh?'Your saved workspace is loaded':'Workspace updated from your TrancheSync account')}
+  else{if(c){cloud.written=c.raw;cloud.rev=c.w.rev}freshLoad=false;if(!c||(c.w.updated||'')!==(S.updated||''))cloudSync()}
+  freshLoad=false;setSync()})();
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||!cloud.on||cloud.busy||cloud.dirty)return;
+  try{const s=await wsRef.get(),w=s.exists?s.data():null;if(!w||w.rev===cloud.rev||(w.updated||'')<=(S.updated||''))return;
+    const c=await cloudLoad();if(c&&!cloud.dirty&&!cloud.busy){adopt(c);toast('Workspace updated from your other device')}}catch(e){}});
+
+/* ---------- desktop app ---------- */
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),s=6.75,o=20;
+  const rr=(X,Y,W,H,R)=>{x.beginPath();if(x.roundRect)x.roundRect(X,Y,W,H,R);else x.rect(X,Y,W,H)};
+  const g=x.createLinearGradient(o,o,236,236);g.addColorStop(0,'#3d7bff');g.addColorStop(1,'#38bdf8');x.fillStyle=g;rr(o,o,216,216,58);x.fill();
+  x.fillStyle='#fff';[[8.5,18,1],[14.2,13,.85],[19.9,8,.7]].forEach(([y,w,a])=>{x.globalAlpha=a;rr(o+7*s,o+y*s,w*s,3.6*s,1.8*s);x.fill()});
+  x.globalAlpha=1;x.beginPath();x.arc(o+22.5*s,o+21.7*s,2.4*s,0,Math.PI*2);x.fill();return c.toDataURL('image/png')}
+function dockBadge(n){if(!DESK||!DESK.window||n===badgeN)return;badgeN=n;DESK.app.dock.setBadge(n?String(n):'').catch(()=>{})}
+function setMenu(){const go=Object.keys(TITLES).map((k,i)=>({label:TITLES[k],accelerator:'CmdOrCtrl+'+(i+1),click:()=>{location.hash=k}}));
+  DESK.Menu.setApplicationMenu([{label:'File',submenu:[{label:'Export reconciliation CSV',accelerator:'CmdOrCtrl+E',click:()=>exportCsv()},{type:'separator'},{label:'Verify audit chain',click:()=>{location.hash='audit';verify()}}]},{role:'editMenu'},{label:'Go',submenu:go},{role:'windowMenu'}]).catch(()=>{})}
+function renderApp(){const st=appState,canOpen=st==='installed'&&!!(DESK&&DESK.install&&DESK.install.open),show=st==='available'||canOpen;
+  $('#installBtn').hidden=!show;$('#installBtn2').hidden=!show;
+  $('#installLbl').textContent=st==='available'?'Install app':'Open app';$('#installBtn2').textContent=st==='available'?'Install as app':'Open the app';
+  $('#appNote').textContent={app:'You are in the TrancheSync desktop app. Cmd or Ctrl with 1 to 7 switches sections, and Cmd or Ctrl with E exports the reconciliation.',available:'Install TrancheSync on this phone, tablet or computer. It gets its own icon and window, and opens like any other app.',installed:'TrancheSync is installed on this device. Open it from your home screen or apps.'}[st]||'Your browser cannot install apps. Open TrancheSync in Chrome, Edge or Safari to install it.'}
+function installClick(){if(!DESK||!DESK.install)return;const p=appState==='available'?DESK.install.request():(DESK.install.open?DESK.install.open():null);if(!p)return;
+  p.then(r=>{if(r==='installed'){appState='installed';toast('TrancheSync is installing. Open it from your apps.')}else if(r==='failed')toast('The app could not be installed. Try again from your browser menu.');renderApp()},()=>{})}
+(async()=>{DESK=await cap('desktop');
+  if(DESK&&DESK.window){appState='app';document.body.classList.add('inapp');
+    try{DESK.app.dock.setIcon(drawIcon()).catch(()=>{})}catch(e){}
+    let mac=false;try{mac=(await DESK.os.platform())==='darwin'}catch(e){}
+    if(mac)document.body.classList.add('mac');
+    const want=Object.assign(mac?{titleBarStyle:'hiddenInset',dragHeight:14}:{},{backgroundColor:'#0a0b0f',minWidth:380,minHeight:560});
+    let same=false;try{const g=await DESK.window.getOptions();same=Object.keys(want).every(k=>String(g.applied&&g.applied[k]).toLowerCase()===String(want[k]).toLowerCase())}catch(e){}
+    let n=0;try{n=+sessionStorage.getItem('ts.opt')||0}catch(e){}
+    if(!same&&n<3){try{sessionStorage.setItem('ts.opt',n+1)}catch(e){}DESK.window.setOptions(want).catch(()=>{})}
+    setMenu();badgeN=-1;renderSum()}
+  else if(DESK&&DESK.install){try{appState=await DESK.install.state()}catch(e){appState='unavailable'}}
+  renderApp()})();
+
+/* ---------- composer ---------- */
+const prompt=$('#prompt'),composer=$('#composer');
+const fit=()=>{prompt.style.height='auto';prompt.style.height=Math.min(260,prompt.scrollHeight)+'px';$('#sendBtn').disabled=!prompt.value.trim()};
+prompt.addEventListener('input',fit);
+prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();composer.requestSubmit()}});
+composer.addEventListener('submit',async e=>{e.preventDefault();const t=prompt.value.trim();if(!t)return;const first=(t.split('\n').find(l=>l.trim())||'Pasted text').slice(0,40);
+  const ex=Object.values(TPL).includes(t);if(!ex&&onTrial()&&!trialLeft()){paywall({text:t});return}
+  const d=addDoc(`${ex?'Example':'Pasted'}: ${first}`,t,ex?{src:'example'}:undefined);prompt.value='';fit();await after([d])});
+$('#attach').addEventListener('click',()=>{if(onTrial()&&!trialLeft()){paywall();return}$('#file').click()});
+$('#modeBtn').addEventListener('click',()=>{if(!SAMPLE){toast('AI is not available in this view, so rules do the reading');return}S.autoAi=!S.autoAi;$('#modeLbl').textContent=modeLabel();renderPrefs();save();toast(S.autoAi?'Claude will re-read hard documents and review new ones for problems':'AI paused; rule checks only')});
+['dragenter','dragover'].forEach(ev=>composer.addEventListener(ev,e=>{e.preventDefault();composer.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>composer.addEventListener(ev,()=>composer.classList.remove('over')));
+composer.addEventListener('drop',e=>{e.preventDefault();ingest([...e.dataTransfer.files])});
+window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('drop',e=>{if(!composer.contains(e.target)){e.preventDefault();ingest([...e.dataTransfer.files])}});
+$('#file').addEventListener('change',e=>{ingest([...e.target.files]);e.target.value=''});
+
+/* ---------- editor ---------- */
+const ed=$('#ed'),edf=$('#edf');
+function fillEd(d){$('#edIss').innerHTML=aiSum(d)+issueList(issuesOf(d),'No problems found.')}
+function openEditor(id){const d=byId(id);if(!d)return;ed.dataset.id=id;$('#edTitle').textContent=d.name;fillEd(d);FIELDS.forEach(k=>{edf.elements[k].value=d[k]??(k==='type'?'unknown':'')});
+  $('#edText').textContent=d.text||(BLOBS.has(d.id)?'Image or scanned page. Use Re-read with AI, or type the fields.':'No text layer.');$('#edDel').textContent='Delete';armed=null;ed.showModal()}
+edf.addEventListener('submit',e=>{e.preventDefault();const d=byId(ed.dataset.id);
+  if(e.submitter&&e.submitter.value==='save'&&d){const ch=[];FIELDS.forEach(k=>{let v=edf.elements[k].value;v=k==='amount'?parseAmt(v):(String(v).trim()||null);if(k==='currency'&&v)v=v.toUpperCase();if(k==='type')v=v||'unknown';
+    if((d[k]??null)!==v){ch.push(`${k}: ${d[k]??'—'} → ${v??'—'}`);d[k]=v}});
+    if(ch.length){d.via='manual';d.conf=confidence(d);log('Document edited',`${d.name}: ${ch.join('; ')}`);render();toast('Saved and re-matched')}}
+  ed.close()});
+$('#edDel').addEventListener('click',()=>{const d=byId(ed.dataset.id);if(!d)return;if(armed!=='del'){armed='del';$('#edDel').textContent='Click again to delete';return}
+  S.docs=S.docs.filter(x=>x!==d);BLOBS.delete(d.id);log('Document deleted',d.name);ed.close();render()});
+$('#edReview').addEventListener('click',async()=>{const d=byId(ed.dataset.id);if(d&&!reviewing)await reviewBatch([d])});
+$('#checkX').addEventListener('click',()=>{S.last=[];save();renderCheck()});
+$('#edAi').addEventListener('click',async()=>{const d=byId(ed.dataset.id);if(!d)return;busy('AI reading '+d.name+'…');try{if(await aiExtract(d)){render();openEditor(d.id)}}catch(e){}busy('')});
+
+/* ---------- shell ---------- */
+const acctBtn=$('#acctBtn'),acctMenu=$('#acctMenu');
+function closeMenu(){acctMenu.hidden=true;acctBtn.setAttribute('aria-expanded','false')}
+acctBtn.addEventListener('click',e=>{e.stopPropagation();acctMenu.hidden=!acctMenu.hidden;acctBtn.setAttribute('aria-expanded',String(!acctMenu.hidden))});
+$('#railBtn').addEventListener('click',()=>{const on=document.body.classList.toggle('rail');try{localStorage.setItem('ts.rail',on?'1':'0')}catch(e){}});
+$('#menuBtn').addEventListener('click',()=>document.body.classList.add('drawer'));$('#scrim').addEventListener('click',()=>document.body.classList.remove('drawer'));
+$('#promoX').addEventListener('click',()=>{S.promoOff=true;save();$('#promo').hidden=true});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.body.classList.remove('drawer');closeMenu()}
+  if(document.body.classList.contains('inapp')&&(e.metaKey||e.ctrlKey)&&!e.altKey&&/^[1-7]$/.test(e.key)){e.preventDefault();location.hash=Object.keys(TITLES)[+e.key-1]}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr.g')){e.preventDefault();e.target.click()}});
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{if(!acctMenu.hidden&&!e.target.closest('.acct'))closeMenu();
+  const t=e.target.closest('button,tr.g');if(!t)return;const ds=t.dataset;
+  if(ds.pick){if(onTrial()&&!trialLeft()){paywall();return}$('#file').click();return}
+  if(ds.pay){$('#pay').close();choosePlan(ds.pay);const p=pending;pending=null;if(p&&p.files)ingest(p.files);else if(p&&p.text){prompt.value=p.text;fit();composer.requestSubmit()}return}
+  if(ds.tpl){prompt.value=TPL[ds.tpl];fit();prompt.focus();toast('Example filled in. Press the arrow to add it');return}
+  if(ds.period){period=ds.period;renderBilling();return}
+  if(ds.edit){openEditor(ds.edit);return}
+  if(ds.ai){const d=byId(ds.ai);busy('AI reading '+d.name+'…');try{await aiExtract(d)}catch(x){}busy('');render();return}
+  if(ds.review){const d=byId(ds.review);if(d&&!reviewing)await reviewBatch([d]);return}
+  if(ds.approve||ds.reject){const k=ds.approve||ds.reject,g=R.find(x=>x.key===k),ta=t.closest('.rb').querySelector('textarea'),note=ta.value.trim();
+    if(ds.approve&&!note){toast('Add a reviewer note before approving');ta.focus();return}
+    S.res[k]={status:ds.approve?'approved':'rejected',note:note||'Payment held',sig:g.sig,t:new Date().toISOString()};log(ds.approve?'Exception approved':'Exception rejected',`${g.label}: ${note||'Payment held'}`);render();return}
+  if(ds.reopen){const g=R.find(x=>x.key===ds.reopen);delete S.res[ds.reopen];log('Exception reopened',g?g.label:ds.reopen);render();return}
+  if(ds.goto){S.openKey=ds.goto;location.hash='board';render();return}
+  if(ds.tier){choosePlan(ds.tier);return}
+  if(t.matches('tr.g')){S.openKey=S.openKey===ds.k?null:ds.k;renderBoard();save()}});
+$('#aiAll').addEventListener('click',()=>{const l=S.docs.filter(d=>d.via!=='manual'&&(d.conf<.8||d.type==='unknown'));l.length?aiBatch(l):toast('Every document already reads at 80% or better')});
+function twoStep(btn,label,fn){btn.addEventListener('click',()=>{if(armed!==btn.id){armed=btn.id;btn.dataset.l=btn.textContent;btn.textContent=label;setTimeout(()=>{if(armed===btn.id){armed=null;btn.textContent=btn.dataset.l}},4000);return}armed=null;btn.textContent=btn.dataset.l;fn()})}
+const reload=()=>{const a=S.audit,tr=S.tier,po=S.promoOff,tu=S.trialUsed,pc=S.planChosen;S=fresh();S.audit=a;S.tier=tr;S.promoOff=po;S.trialUsed=tu||0;S.planChosen=pc;BLOBS.clear();log('Sample reloaded',`${S.docs.length} documents`);render();toast('Sample batch loaded')};
+twoStep($('#resetBtn'),'Click again: replace with sample',reload);
+twoStep($('#sampleBtn'),'Click again to replace your documents',reload);
+twoStep($('#clearBtn'),'Click again: remove every document',()=>{log('Workspace cleared',`${S.docs.length} documents removed`);S.docs=[];S.res={};BLOBS.clear();render()});
+$('#tol').addEventListener('change',e=>{const v=Math.max(0,Math.min(5,parseFloat(e.target.value)||0));S.tol=v;log('Tolerance changed',v+'%');render()});
+$('#autoAi').addEventListener('change',e=>{S.autoAi=e.target.checked;$('#modeLbl').textContent=modeLabel();save()});
+const q=v=>{v=v==null?'':typeof v==='number'?v.toFixed(2):String(v);return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function csv(){return[['reference','counterparty','status','currency','po_amount','invoiced','paid','variance','issues']].concat(R.map(g=>[g.label,g.party,resOf(g)||g.status,g.cur,g.poAmt,g.inv,g.paid,g.variance,g.checks.filter(c=>c.lvl!=='ok').map(c=>c.msg).join('; ')])).map(r=>r.map(q).join(',')).join('\n')}
+const auditCsv=()=>[['time','action','detail','previous_hash','hash']].concat(S.audit.map(e=>[e.t,e.action,e.detail,e.prev,e.hash])).map(r=>r.map(q).join(',')).join('\n');
+async function copyOut(text,msg){try{await navigator.clipboard.writeText(text);toast(msg)}catch(e){$('#cpText').value=text;$('#cp').showModal();$('#cpText').select()}}
+async function saveFile(name,data,copyMsg){if(DL){try{const r=await DL.save({filename:name,data});toast(r&&r.status==='delivered'?'File sent':'Saved '+name);return}catch(e){const c=e&&e.code;if(c==='declined')return;if(c==='rate_limited'){toast('A save is already waiting for your answer');return}}}copyOut(data,copyMsg)}
+const numc=v=>v==null||isNaN(v)?'':+v;
+const srcOf=d=>d.from||({rules:'Upload',ai:'Upload, read by AI',manual:'Edited by hand',sheet:'Spreadsheet',sync:'Connected app'}[d.via]||d.via||'');
+async function saveBin(name,blob){if(DL){try{const r=await DL.save({filename:name,data:blob});toast(r&&r.status==='delivered'?'File sent':'Saved '+name)}catch(e){const c=e&&e.code;if(c==='declined')return;toast(c==='rate_limited'?'A save is already waiting for your answer':c==='host_unavailable'?'This app cannot save files. Open TrancheSync in a browser or on a computer to save it.':'Could not save the file here')}return}
+  try{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}catch(e){toast('Saving files is not available here')}}
+async function book(sheets,name){busy('Building the Excel workbook…');try{await need('xlsx');const X=window.XLSX,wb=X.utils.book_new();
+    sheets.forEach(([n,rows,w])=>{const ws=X.utils.aoa_to_sheet(rows);if(w)ws['!cols']=w.map(x=>({wch:x}));X.utils.book_append_sheet(wb,ws,n)});
+    const buf=X.write(wb,{bookType:'xlsx',type:'array'});busy('');await saveBin(name,new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}))}
+  catch(e){busy('');toast('Could not build the workbook: '+((e&&e.message)||e))}}
+const exportXlsx=()=>book([
+  ['Reconciliation',[['Reference','Counterparty','Status','Currency','PO amount','Invoiced','Paid','Variance','Issues']].concat(R.map(g=>[g.label,g.party||'',resOf(g)||g.status,g.cur||'',numc(g.poAmt),numc(g.inv),numc(g.paid),numc(g.variance),g.checks.filter(c=>c.lvl!=='ok').map(c=>c.msg).join('; ')])),[18,28,12,9,14,14,14,12,60]],
+  ['Documents',[['File','Type','Number','PO ref','Invoice ref','Counterparty','Date','Currency','Amount','Source','Problems']].concat(S.docs.map(d=>[d.name,TYPE[d.type]||'Unclassified',d.number||'',d.poRef||'',d.invRef||'',d.party||'',d.date||'',d.currency||'',numc(d.amount),srcOf(d),issuesOf(d).filter(i=>i.sev!=='low').map(i=>i.title).join('; ')])),[34,16,16,14,14,28,12,9,14,18,50]],
+  ['Problems',[['Document','Severity','Problem','Detail','Found by']].concat(S.docs.flatMap(d=>issuesOf(d).map(i=>[d.number||d.name,SEV[i.sev]||i.sev,i.title,i.detail||'',i.by==='ai'?'AI review':'Rule check']))),[22,10,40,70,12]],
+  ['Audit trail',[['Time','Action','Detail','Previous hash','Hash']].concat(S.audit.map(e=>[e.t,e.action,e.detail,e.prev,e.hash])),[24,22,60,20,20]]],`tranchesync-${today()}.xlsx`);
+const xlsxTemplate=()=>book([['Documents',[['Type','Number','PO ref','Invoice ref','Vendor','Date','Currency','Amount','Memo'],
+  ['Purchase order','PO-25001','','','Example Supplies Ltd','2026-12-01','USD',1200,''],['Invoice','INV-7781','PO-25001','','Example Supplies Ltd','2026-12-05','USD',1200,''],['Payment','WIRE-0091','','INV-7781','Example Supplies Ltd','2026-12-08','USD',1200,'Pays INV-7781']],[16,14,12,12,26,12,9,12,24]]],'tranchesync-template.xlsx');
+const exportCsv=()=>saveFile(`tranchesync-reconciliation-${today()}.csv`,csv(),'Reconciliation copied as CSV');
+$('#exportBtn').addEventListener('click',exportXlsx);$('#dlBtn').addEventListener('click',exportCsv);$('#xlsxBtn').addEventListener('click',exportXlsx);$('#xlsxBtn2').addEventListener('click',exportXlsx);$('#tplBtn').addEventListener('click',xlsxTemplate);$('#exportBtn2').addEventListener('click',()=>copyOut(csv(),'Reconciliation copied as CSV'));
+$('#dlAudit').addEventListener('click',()=>saveFile(`tranchesync-audit-${today()}.csv`,auditCsv(),'Audit log copied'));
+$('#installBtn').addEventListener('click',installClick);$('#installBtn2').addEventListener('click',installClick);
+$('#cpClose').addEventListener('click',()=>$('#cp').close());
+$('#payLater').addEventListener('click',()=>{pending=null;$('#pay').close()});$('#payCompare').addEventListener('click',()=>{pending=null;$('#pay').close();location.hash='billing'});
+$('#copyAudit').addEventListener('click',()=>copyOut(S.audit.map(e=>[e.t,e.action,e.detail,e.prev,e.hash].join('\t')).join('\n'),'Audit log copied'));
+async function verify(){await chain;let prev='GENESIS',bad=-1;for(let i=0;i<S.audit.length;i++){const e=S.audit[i],h=await sha(prev+'|'+e.t+'|'+e.action+'|'+e.detail);if(e.prev!==prev||h!==e.hash){bad=i;break}prev=e.hash}
+  const o=$('#verifyOut');o.textContent=bad<0?`Chain intact: ${S.audit.length} entries verified.`:`Chain broken at entry ${bad+1}: the log was altered.`;o.className=bad<0?'':'neg'}
+$('#verifyBtn').addEventListener('click',verify);
+/* ---------- Integrations: link accounting, documents and email services ----------
+   In Claude, services are the viewer's own claude.ai connectors (the mcp capability).
+   On the TrancheSync website, web-runtime.js offers the same calls through the site's own sign-ins (window.TS_WEB). */
+const WEB=window.TS_WEB||null;
+const GROUPS=[['acct','Accounting software','Pull purchase orders, bills, invoices and payments straight into matching.'],
+ ['docs','Documents and files','Bring in Google Docs, Sheets, Slides and Drive files, or Excel on OneDrive and SharePoint, and send reports back.'],
+ ['mail','Email','Find invoices, remittance advice and payment notices in your inbox and check them for fraud signs.']];
+const CONN=[
+ {g:'acct',id:'qb',ini:'QB',server:'Intuit QuickBooks',label:'QuickBooks',what:'Sales invoices from QuickBooks Online',webWhat:'Bills, purchase orders, bill payments and sales invoices from QuickBooks Online',sets:[{tool:'qbo_sales_get_invoices',type:'invoice',label:'Sales invoices'}],
+  web:[{tool:'bills',type:'invoice',label:'Bills'},{tool:'purchase_orders',type:'po',label:'Purchase orders'},{tool:'bill_payments',type:'wire',label:'Bill payments'},{tool:'invoices',type:'invoice',label:'Sales invoices',on:false}],
+  more:'In Claude, QuickBooks offers sales invoices only. For bills, purchase orders and bill payments, export a QuickBooks report to Excel and add it below.'},
+ {g:'acct',id:'qbl',ini:'QB',server:'Intuit QuickBooks Labs',label:'QuickBooks bank feed',what:'Bank transactions, through the QuickBooks Labs (beta) connector',claudeOnly:true,sets:[{tool:'bank_feed_list_transactions',type:'wire',label:'Bank transactions'}]},
+ {g:'acct',id:'xero',ini:'X',server:'Xero',label:'Xero',what:'Purchase orders, bills, invoices and bank transactions',sets:[{tool:'get_purchase_orders',type:'po',label:'Purchase orders'},{tool:'get_bills',type:'invoice',label:'Bills'},{tool:'get_invoices',type:'invoice',label:'Sales invoices',on:false},{tool:'get_bank_account_transactions',type:'wire',label:'Bank transactions',on:false}]},
+ {g:'acct',id:'ns',ini:'NS',server:'NetSuite',label:'NetSuite',what:'Purchase orders, vendor bills and bill payments',claudeOnly:true,sets:[{tool:'ns_runCustomSuiteQL',type:'invoice',label:'Purchase orders, bills and payments',sql:true}]},
+ {g:'acct',id:'bill',ini:'B',server:'BILL',label:'BILL',what:'Bills, bill payments and receivable invoices',claudeOnly:true,sets:[{tool:'payables_list_bills',type:'invoice',label:'Bills'},{tool:'payables_list_payments',type:'wire',label:'Payments'},{tool:'receivables_list_invoices',type:'invoice',label:'Sales invoices',on:false}]},
+ {g:'docs',id:'gdrive',ini:'GD',server:'Google Drive',label:'Google Drive',what:'Search Drive for Docs, Sheets, Slides, PDFs and Excel files, and save reports to it',
+  search:{tool:'search_files',read:['read_file_content','download_file_content'],ph:'Search Drive, such as invoice or PO-24021',kind:'file'},
+  acts:[{id:'saveXlsx',label:'Save Excel workbook to Drive',tool:'create_file'}]},
+ {g:'docs',id:'gdocs',ini:'GD',server:'Google Docs',label:'Google Docs',what:'Read a Doc into TrancheSync, or write the reconciliation summary into one',
+  link:{ph:'Paste a Google Docs link',read:'read_doc',write:'update_doc',readLbl:'Import Doc',writeLbl:'Write summary into Doc'}},
+ {g:'docs',id:'gsheets',ini:'GS',server:'Google Sheets',label:'Google Sheets',what:'Import rows from a Sheet, or write the reconciliation into one',
+  link:{ph:'Paste a Google Sheets link',read:'get_values',write:'update_values',readLbl:'Import Sheet',writeLbl:'Write reconciliation into Sheet'}},
+ {g:'docs',id:'gslides',ini:'GS',server:'Google Slides',label:'Google Slides',what:'Read a deck into TrancheSync, or add a summary slide to one',
+  link:{ph:'Paste a Google Slides link',read:'read_presentation',write:'update_presentation',readLbl:'Import deck',writeLbl:'Add summary slide'}},
+ {g:'docs',id:'m365',ini:'XL',server:'Microsoft 365',label:'Excel on OneDrive and SharePoint',what:'Find spreadsheets, PDFs and invoices in your Microsoft 365 files',
+  search:{tool:'sharepoint_search',read:['read_resource'],ph:'Search your files, such as invoice or PO-24021',kind:'file'}},
+ {g:'mail',id:'gmail',ini:'GM',server:'Gmail',label:'Gmail',what:'Search your inbox and import emails as documents',
+  search:{tool:'search_threads',read:['get_thread'],ph:'invoice OR remittance OR "purchase order"',def:'invoice OR remittance OR "purchase order"',kind:'mail'},
+  more:'Attachments stay in Gmail: save a PDF attachment and add it on Home, or keep it in Google Drive and import it from there.'},
+ {g:'mail',id:'outlook',ini:'OL',server:'Microsoft 365',label:'Outlook',what:'Search Outlook email and import messages as documents',
+  search:{tool:'outlook_email_search',read:['read_resource'],ph:'invoice OR remittance',def:'invoice',kind:'mail'}}];
+let MCP=null;const cx={ready:false,servers:null,listErr:'',page:'',busy:{},out:{},items:{},q:{},link:{}};
+const NSQL=from=>`SELECT t.id, t.tranid, t.type, t.trandate, t.foreigntotal, BUILTIN.DF(t.currency) AS currency, BUILTIN.DF(t.entity) AS vendor, t.memo FROM transaction t WHERE t.type IN ('PurchOrd', 'VendBill', 'VendPymt') AND t.trandate >= TO_DATE('${from}', 'YYYY-MM-DD') ORDER BY t.trandate DESC`;
+const daysAgo=n=>{const d=new Date(Date.now()-n*864e5);return iso(d.getFullYear(),d.getMonth()+1,d.getDate())};
+const when=s=>{try{return new Date(s).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return s}};
+const setsOf=c=>WEB&&c.web?c.web:c.sets||[];
+const cxOn=(c,i)=>{const k=c.id+':'+i;return S.cxSel&&k in S.cxSel?!!S.cxSel[k]:setsOf(c)[i].on!==false};
+const srvOf=c=>(cx.servers||[]).find(x=>x.server===c.server);
+function cxStat(c){if(!cx.ready)return{t:'Checking…',cls:'',can:false};
+  if(WEB){if(c.claudeOnly)return{t:'In Claude only',cls:'',can:false,help:'Available when TrancheSync is opened in Claude.'};
+    if(WEB.canLink&&!WEB.canLink(c.server))return{t:'Not set up',cls:'',can:false,help:'The site owner has not turned this one on yet.'}}
+  else if(!MCP)return{t:'Open in Claude',cls:'bad',can:false,help:'Linking works when TrancheSync is open in Claude, or on the TrancheSync website.'};
+  if(cx.page)return{t:'Unavailable',cls:'bad',can:false};
+  if(cx.listErr||!cx.servers)return{t:'Ready',cls:'',can:true};
+  const s=srvOf(c);
+  if(!s||!s.tools||!s.tools.length)return WEB?{t:'Not linked',cls:'bad',can:false,link:true}:{t:'Not linked',cls:'bad',can:true,link:true,help:`Link ${c.server} in Claude under Settings, then Connectors. Then come back here.`};
+  if(s.authStatus==='needs_reauth')return{t:'Relink',cls:'bad',can:true,link:true,help:WEB?'Your sign-in expired.':`Reconnect ${c.server} in Claude under Settings, then Connectors.`};
+  if(s.authStatus==='connected')return{t:'Linked',cls:'ok',can:true,unlink:!!WEB};
+  return{t:'Ready',cls:'',can:true,help:'Claude asks you to allow it the first time.'}}
+function cxErr(e,c){const k=e&&e.code;
+  return{server_not_connected:WEB?`${c.label} is not linked yet. Press Link.`:`${c.server} is not linked. Link it in Claude under Settings, then Connectors.`,needs_reauth:WEB?`Relink ${c.label}.`:`Reconnect ${c.server} in Claude under Settings, then Connectors.`,
+   selection_required:`You have more than one ${c.server} connector. Pick one when Claude asks, then try again.`,not_in_manifest:`Not allowed for this page. Press the button again and allow ${c.label} when Claude asks.`,
+   blocked_by_policy:'This service is not available to you here.',approval_required:'This needs your approval. Press the button again and allow it.',
+   response_too_large:'More data than can come through at once. Choose a shorter look-back or a narrower search.',server_unavailable:`${c.label} did not answer. Try again in a moment.`,
+   upstream_error:`${c.label} did not answer. Try again in a moment.`,no_schema:`${c.label} asks for details TrancheSync cannot fill in automatically.`,cancelled:'Cancelled.',empty:'Nothing readable came back.',bad_link:'That does not look like a link to this kind of file.',
+   held_export:(e&&e.message)||'Integrations are not available for this artifact.',not_granted:'Integrations are not available in this view.',capability_disabled:'Integrations are not available in this view.',capability_removed:'Integrations are not available in this view.',
+   tool_error:`${c.label} reported a problem: ${String((e&&e.message)||'no details').slice(0,160)}`}[k]||String((e&&e.message)||'Something went wrong').slice(0,160)}
+async function cxRefresh(){if(!MCP){cx.ready=true;renderConnect();return}
+  try{const r=await MCP.listTools();cx.servers=(r&&r.servers)||[];cx.fileArgs=!!(r&&r.fileArgs);cx.listErr=''}
+  catch(e){const k=e&&e.code;if(k==='held_export')cx.page=e.message||'Integrations are not available for this artifact.';else if(['not_granted','capability_disabled','capability_removed'].includes(k))MCP=null;else cx.listErr=k||'error'}
+  cx.ready=true;renderConnect()}
+async function callRead(s,t,input){try{return await MCP.callTool(s,t,input,{cache:false})}
+  catch(e){if(e&&e.retryable){await new Promise(r=>setTimeout(r,Math.min(e.retryAfterMs||1200+Math.random()*1500,8000)));return MCP.callTool(s,t,input,{cache:false})}throw e}}
+async function schemaOf(s,t){try{const d=await MCP.describeTool(s,t);return(d&&d.inputSchema)||{}}catch(e){if(e&&['server_not_connected','needs_reauth','held_export','selection_required'].includes(e.code))throw e;return null}}
+const pay=r=>r&&r.payload!==undefined?r.payload:r;
+const nk=k=>String(k).toLowerCase().replace(/[_\-\s]/g,'');
+/* fill a tool's input from its JSON Schema, by matching parameter names to what this call is about */
+const SYN={sql:['sql','query','statement','suiteql','q'],q:['query','search','q','keyword','keywords','term','terms','text','searchquery','searchtext'],uri:['uri','url','path','resource','link','item','resourceuri','id'],
+ id:['id','documentid','presentationid','spreadsheetid','fileid','threadid','messageid','document','presentation','spreadsheet','file','thread','message','docid'],range:['range','ranges','a1','a1notation','sheetrange'],
+ values:['values','rows','data','cells'],requests:['requests','updates','batchupdate','operations'],content:['content','text','markdown','body','html','textcontent'],title:['title','name','filename','documenttitle'],mime:['mimetype','mime','contenttype','contentmimetype']};
+function fillInput(sc,ctx){const P=(sc&&sc.properties)||{},req=new Set((sc&&sc.required)||[]),out={};let tk=null,mk=null,asText=false;
+  const b64p=Object.entries(P).some(([k,p])=>/base64|bytes/i.test(k)||/base64/i.test(String(p.description||'')));
+  for(const[k,p]of Object.entries(P)){const t=Array.isArray(p.type)?p.type.find(x=>x!=='null'):p.type,desc=String(p.description||'').toLowerCase(),n=nk(k),
+      w=k.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().split(/[\s_\-.]+/),is=l=>l.includes(n)||l.some(x=>w.includes(x)),has=(...a)=>a.some(x=>w.includes(x)),
+      dateish=has('date','day','time')||/date|yyyy/.test(desc)||p.format==='date'||p.format==='date-time',fd=v=>p.format==='date-time'?v+'T00:00:00Z':v,str=t==='string'||!t;let v;
+    if(ctx.mime&&str&&is(SYN.mime))(v=ctx.mime,mk=k);
+    else if(ctx.title&&str&&is(SYN.title))(v=ctx.title,tk=k);
+    else if(ctx.file&&str&&(/base64|bytes/.test(n)||/base64/.test(desc)))v=cx.fileArgs?{$file:ctx.file}:ctx.b64;
+    else if(ctx.file&&ctx.textAlt&&!b64p&&str&&is(['content','data','filecontent','text','body']))(v=ctx.textAlt,asText=true);
+    else if(ctx.sql&&str&&(is(SYN.sql)||/sql/.test(desc)))v=ctx.sql;
+    else if(ctx.q!=null&&str&&is(SYN.q))v=/fulltext|name contains|drive query|query syntax|mimetype/.test(desc)?`fullText contains '${String(ctx.q).replace(/\\/g,'').replace(/'/g,"\\'")}' and trashed = false`:ctx.q;
+    else if(ctx.id!=null&&str&&is(SYN.id))v=ctx.id;
+    else if(ctx.uri!=null&&str&&is(SYN.uri))v=ctx.uri;
+    else if(ctx.range&&str&&is(SYN.range))v=ctx.range;
+    else if(ctx.values&&t==='array'&&is(SYN.values))v=ctx.values;
+    else if(ctx.requests&&t==='array'&&is(SYN.requests))v=ctx.requests;
+    else if(ctx.content!=null&&str&&is(SYN.content))v=ctx.content;
+    else if(ctx.from&&str&&has('from','start','since','after','begin','min','modified','updated')&&(dateish||!has('page','token','cursor')))v=fd(ctx.from);
+    else if(ctx.to&&str&&has('to','end','until','before','max')&&dateish)v=fd(ctx.to);
+    else if((t==='integer'||t==='number')&&has('limit','size','top','count','per','results','first','max')&&!dateish&&!has('page','offset','skip'))v=Math.max(1,Math.min(typeof p.maximum==='number'?p.maximum:ctx.max||100,ctx.max||100));
+    else if(ctx.valueInput&&str&&/valueinput|inputoption/.test(n))v='USER_ENTERED';
+    else if(req.has(k)){if(p.default!==undefined)v=p.default;else if(t==='boolean')v=false;else if(Array.isArray(p.enum)&&p.enum.length)v=p.enum[0];else if((t==='integer'||t==='number')&&has('page'))v=1;else if((t==='integer'||t==='number')&&has('offset','skip'))v=0}
+    if(v!==undefined)out[k]=v;else if(req.has(k))return null}
+  if(asText){if(mk)out[mk]='text/csv';if(tk)out[tk]=String(out[tk]).replace(/\.xlsx$/,'.csv')}
+  return out}
+async function callSmart(c,tool,ctx){let sc=await schemaOf(c.server,tool),input=sc?fillInput(sc,ctx):null;
+  if(!sc&&!ctx.write){/* not yet allowed for this page: a first harmless call asks the viewer, then the schema can be read */
+    try{const r=await callRead(c.server,tool,{});if(!ctx.needs)return pay(r)}catch(e){if(!e||e.code!=='tool_error')throw e}
+    sc=await schemaOf(c.server,tool);input=sc?fillInput(sc,ctx):null}
+  if(!input)throw{code:'no_schema'};
+  return pay(ctx.write?await MCP.callTool(c.server,tool,input,{cache:false}):await callRead(c.server,tool,input))}
+/* find the list of records in whatever shape a service answers with */
+function records(p){if(typeof p==='string'){try{p=JSON.parse(p)}catch(e){return[]}}let best=null,bd=99;
+  const walk=(o,d)=>{if(d>5||!o||typeof o!=='object')return;if(Array.isArray(o)){const objs=o.filter(x=>x&&typeof x==='object'&&!Array.isArray(x));
+      if(o.length&&objs.length>=o.length*.8&&(d<bd||(d===bd&&o.length>best.length))){best=o;bd=d}o.slice(0,40).forEach(x=>walk(x,d+1));return}
+    Object.values(o).forEach(v=>walk(v,d+1))};
+  walk(p,0);return best||[]}
+function flatRec(o){const top={},deep={};const go=(v,path,arr,d)=>{if(d>5)return;if(Array.isArray(v)){v.slice(0,25).forEach((x,i)=>go(x,path+'.'+i,true,d+1));return}
+    if(v&&typeof v==='object'){for(const[k,x]of Object.entries(v))go(x,path?path+'.'+k:k,arr,d+1);return}
+    if(v==null||v===''||!path)return;(arr?deep:top)[path]=v};go(o,'',false,0);return{top,deep}}
+function fieldMap(r){const{top,deep}=flatRec(r),m={},tails=[];for(const[k,v]of Object.entries(top))m[nk(k)]=v;for(const[k,v]of Object.entries(deep)){const q=nk(k.replace(/\.\d+(?=\.|$)/g,''));if(!(q in m))m[q]=v}
+  for(const[k,v]of Object.entries(m)){const parts=k.split('.');for(let i=1;i<parts.length;i++)tails.push([parts.slice(i).join('.'),v])}tails.forEach(([k,v])=>{if(!(k in m))m[k]=v});return{m,top,deep}}
+const PK={id:['id','invoiceid','billid','purchaseorderid','banktransactionid','paymentid','internalid','uuid','txnid'],
+ number:['docnumber','invoicenumber','invoiceno','billnumber','purchaseordernumber','ponumber','tranid','documentnumber','number','referencenumber','confirmationnumber','checknumber','transactionnumber'],
+ amount:['totalamt','total','totalamount','foreigntotal','amount','invoiceamount','grossamount','amountdue','value'],
+ party:['vendorref.name','customerref.name','contact.name','vendor.name','customer.name','vendorname','vendor','customername','customer','payee','payeename','beneficiary','entity','counterparty','party','contactname','name'],
+ date:['txndate','datestring','date','trandate','invoicedate','issuedate','billdate','paymentdate','processdate','postingdate','createddate','createdat','created'],
+ due:['duedate','duedatestring'],currency:['currencyref.value','currencycode','currency','currencyid'],
+ poRef:['poref','ponumber','purchaseordernumber','purchaseorder','purchaseorderref.name'],
+ invRef:['invref','remittance','remittanceinfo','memo','description','privatenote','note','reference','invoicenumber','billnumber'],
+ status:['status'],type:['type','trantype','transactiontype','txntype','doctype']};
+const pickF=(m,list)=>{for(const k of list)if(m[k]!=null&&typeof m[k]!=='object')return m[k];return null};
+const normCcy=v=>{if(v==null)return null;const s=String(v).toUpperCase().trim();if(/^[A-Z]{3}$/.test(s))return s;
+  return/EUR/.test(s)?'EUR':/GBP|POUND|STERLING/.test(s)?'GBP':/CAD|CANAD/.test(s)?'CAD':/CHF|FRANC/.test(s)?'CHF':/US|DOLLAR/.test(s)?'USD':null};
+const normDay=v=>{if(v==null)return null;const m=String(v).match(/\/Date\((\d+)/);if(m){const d=new Date(+m[1]);return iso(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate())}return parseDate(v)};
+function recToDoc(r,set,c){if(!r||typeof r!=='object')return null;const{top,deep}=flatRec(r),m={};for(const[k,v]of Object.entries(top))m[nk(k)]=v;
+  const st=String(pickF(m,PK.status)||'').toLowerCase();if(/void|deleted|draft|cancel/.test(st))return null;
+  const type=typeOf(pickF(m,PK.type),set.type),id=pickF(m,PK.id),amount=parseAmt(pickF(m,PK.amount));
+  let number=pickF(m,PK.number),poRef=null,invRef=null;const ref=m.reference!=null?String(m.reference):null;
+  if(number==null&&ref&&type!=='wire')number=ref;
+  if(type==='invoice'){poRef=pickF(m,PK.poRef);if(poRef==null&&ref&&ref!==String(number)&&(/^\s*P\.?O\b|^PO[-\s]?\d/i.test(ref)||S.docs.some(d=>d.type==='po'&&nref(d.number)===nref(ref))))poRef=ref}
+  if(type==='wire'){invRef=pickF(m,PK.invRef);if(invRef==null){const refs=[...new Set(Object.entries(deep).filter(([k])=>/(invoicenumber|billnumber|docnumber)$/.test(nk(k))).map(([,v])=>String(v)))];if(refs.length)invRef=refs.slice(0,5).join(', ')}}
+  const pv=pickF(m,PK.party),party=cleanParty(pv!=null?String(pv):null),date=normDay(pickF(m,PK.date)),due=normDay(pickF(m,PK.due)),cur=normCcy(pickF(m,PK.currency))||'USD';
+  if(amount==null&&number==null&&!party)return null;
+  const str=v=>v==null?null:String(v).trim().slice(0,80)||null;number=str(number);poRef=str(poRef);invRef=str(invRef);
+  const L=[{po:'PURCHASE ORDER',invoice:'INVOICE',wire:'PAYMENT'}[type]||'RECORD',`Source: ${c.label} (${set.label})`];
+  if(number)L.push(`${type==='po'?'PO Number':type==='invoice'?'Invoice Number':'Reference'}: ${number}`);if(poRef)L.push(`PO Ref: ${poRef}`);
+  if(party)L.push(`${type==='wire'?'Beneficiary':'Vendor'}: ${party}`);if(date)L.push(`${type==='wire'?'Value Date':type==='po'?'PO Date':'Invoice Date'}: ${date}`);
+  if(due)L.push(`Due Date: ${due}`);if(invRef)L.push(`Remittance Info: ${invRef}`);if(amount!=null)L.push(`Total: ${cur} ${amount.toFixed(2)}`);
+  L.push('',`Fields from ${c.label}:`);Object.entries(top).slice(0,60).forEach(([k,v])=>L.push(`${k} = ${String(v).slice(0,160)}`));
+  const d={id:uid(),name:`${c.label} · ${set.label.replace(/s$/,'')} ${number||id||''}`.trim(),text:L.join('\n').slice(0,20000),via:'sync',from:c.label,added:new Date().toISOString(),
+    ext:`${c.id}:${id!=null?id:[type,number,amount,date].join('|')}`,type,number,poRef,invRef,party,date,currency:cur,amount};
+  d.conf=confidence(d);return d}
+async function cxImport(c){if(cx.busy[c.id])return;if(onTrial()&&!trialLeft()){paywall(null);return}
+  const all=setsOf(c),sets=all.filter((s,i)=>cxOn(c,i));if(!sets.length){cx.out[c.id]=[{ok:false,t:'Tick at least one kind of record to import.'}];renderConnect();return}
+  cx.busy[c.id]=true;cx.out[c.id]=[];renderConnect();const added=[],out=[],from=daysAgo(+$('#cxDays').value||90),to=today();let cut=false,stop=false,okAny=false;
+  const srv=srvOf(c);
+  for(const set of sets){if(stop||cut)break;busy(`Importing ${set.label.toLowerCase()} from ${c.label}…`);
+    if(srv&&srv.authStatus==='connected'&&srv.tools&&srv.tools.length&&!srv.tools.some(t=>t.name===set.tool)){out.push({ok:false,t:`${set.label}: not offered by your ${c.label} connection.`});continue}
+    try{let p=await callSmart(c,set.tool,{from,to,sql:set.sql?NSQL(from):null,needs:!!set.sql});let recs=records(p);
+      if(!recs.length&&typeof p==='string'&&p.trim().length>40&&SAMPLE)recs=await aiRecords(p,set,c);
+      let n=0,dup=0;for(const r of recs.slice(0,500)){if(onTrial()&&!trialLeft()){cut=true;break}const d=recToDoc(r,set,c);if(!d)continue;
+        if(S.docs.some(x=>x.ext===d.ext)){dup++;continue}S.docs.push(d);if(onTrial())S.trialUsed=(S.trialUsed||0)+1;added.push(d);n++}
+      okAny=true;out.push({ok:true,t:`${set.label}: ${n?plural(n,'new record'):cut?'not imported, your free check is used':'nothing new'}${dup?`, ${dup} already here`:''}${recs.length>500?' (first 500)':''}`})}
+    catch(e){out.push({ok:false,t:`${set.label}: ${cxErr(e,c)}`});if(e&&['needs_reauth','server_not_connected','selection_required','held_export','not_granted','capability_disabled','capability_removed','not_in_manifest'].includes(e.code))stop=true}}
+  busy('');if(okAny){S.sync=S.sync||{};S.sync[c.id]={at:new Date().toISOString(),n:added.length}}
+  if(added.length)log('Connected import',`${c.label}: ${plural(added.length,'record')} imported (${sets.map(s=>s.label.toLowerCase()).join(', ')}, last ${$('#cxDays').value} days)`);
+  cx.busy[c.id]=false;cx.out[c.id]=out;if(stop)cxRefresh();renderConnect();if(cut)paywall(null);await after(added);renderConnect()}
+async function aiRecords(text,set,c){try{const r=await SAMPLE.json(`Below is data that ${c.label} returned for "${set.label}". List every record in it. Reply with JSON only: {"records":[{"number":string|null,"type":"po"|"invoice"|"payment"|null,"party":string|null,"date":"YYYY-MM-DD"|null,"due":"YYYY-MM-DD"|null,"currency":string|null,"amount":number|null,"poref":string|null,"invref":string|null,"status":string|null}]}. Use null for anything not present; never guess.\n\nData:\n"""\n${text.slice(0,30000)}\n"""`,{modelTier:'quick'});
+    return r&&Array.isArray(r.records)?r.records.filter(x=>x&&typeof x==='object'):[]}catch(e){return[]}}
+/* search-and-import services: Drive, OneDrive and SharePoint, Gmail, Outlook */
+const stripHtml=s=>String(s).replace(/<(style|script)[\s\S]*?<\/\1>/gi,'').replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi,'\n').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/[ \t]+/g,' ').replace(/\n\s*\n\s*\n+/g,'\n\n').trim();
+function itemOf(r,kind){const{m}=fieldMap(r),s=k=>{const v=pickF(m,k);return v==null?'':String(v)};
+  if(kind==='mail')return{name:s(['subject','title','snippet'])||'(no subject)',sub:[s(['from','from.name','from.emailaddress.name','from.emailaddress.address','sender','sender.name','fromaddress']),s(['date','receiveddatetime','sentdatetime','internaldate','lastmessagedate','time'])].filter(Boolean).join(' · ').slice(0,120),
+    ref:pickF(m,['uri','resourceuri','threadid','id','messageid','weburl','url'])};
+  const mt=s(['mimetype','mime','contenttype']),kindOf={document:'Google Doc',spreadsheet:'Google Sheet',presentation:'Google Slides',pdf:'PDF',sheet:'Excel file',word:'Word file',csv:'CSV file'},kn=Object.entries(kindOf).find(([k])=>mt.includes(k));
+  return{name:s(['name','title','filename','displayname','resource.name']),sub:(s(['sitename','site','location','parentreference.path','folder','path'])||(kn?kn[1]:'')).slice(0,120),ref:pickF(m,['uri','resourceuri','resource.uri','id','fileid','url','weburl','link','path']),mime:s(['mimetype','mime','contenttype'])}}
+async function cxSearch(c,q){if(cx.busy[c.id])return;q=(q||'').trim()||c.search.def||'';if(!q)return;cx.q[c.id]=q;cx.busy[c.id]=true;cx.items[c.id]=[];cx.out[c.id]=[];renderConnect();
+  try{const p=await callSmart(c,c.search.tool,{q,needs:true,max:25});
+    cx.items[c.id]=records(p).map(r=>itemOf(r,c.search.kind)).filter(f=>f.name&&f.ref!=null).slice(0,25);
+    if(!cx.items[c.id].length)cx.out[c.id]=[{ok:true,t:`Nothing found for "${q}".`}]}
+  catch(e){cx.out[c.id]=[{ok:false,t:cxErr(e,c)}]}
+  cx.busy[c.id]=false;renderConnect()}
+function mdToCsv(t){const L=t.split('\n').filter(l=>/^\s*\|.*\|\s*$/.test(l)&&!/^\s*\|?[\s:|-]+\|?\s*$/.test(l));const qv=v=>/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v;
+  if(L.length>=2)return L.map(l=>l.trim().replace(/^\||\|$/g,'').split('|').map(x=>qv(x.trim())).join(',')).join('\n');
+  const rows=t.trim().split('\n');if(rows.length>=2&&rows[0].includes('\t'))return rows.map(r=>r.split('\t').map(x=>qv(x.trim())).join(',')).join('\n');
+  if(rows.length>=2&&(rows[0].match(/,/g)||[]).length>=2)return t.trim();return null}
+function fileFromPayload(p,name,mime){let blob=null,text='';const seen=new Set();
+  const walk=(o,d)=>{if(d>7||o==null||blob)return;if(typeof o==='string'){if(o.length>text.length)text=o;return}if(typeof o!=='object'||seen.has(o))return;seen.add(o);
+    const b=o.blob||o.base64||o.contentBytes||o.base64Content;if(typeof b==='string'&&b.length>40&&/^[A-Za-z0-9+/=\s_-]+$/.test(b.slice(0,400))){blob={b:b.replace(/-/g,'+').replace(/_/g,'/'),type:String(o.mimeType||o.mime_type||o.contentType||mime||'')};return}
+    (Array.isArray(o)?o:Object.values(o)).forEach(v=>walk(v,d+1))};
+  walk(p,0);
+  if(blob){const bin=atob(blob.b.replace(/\s/g,'')),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+    const ext=/pdf/.test(blob.type)?'pdf':/sheet|excel/.test(blob.type)?'xlsx':/csv/.test(blob.type)?'csv':/word/.test(blob.type)?'docx':/png|jpe?g|webp/.test(blob.type)?blob.type.split('/')[1].replace('jpeg','jpg'):'';
+    return{file:new File([u],/\.[a-z0-9]{2,5}$/i.test(name)||!ext?name:name+'.'+ext,{type:blob.type})}}
+  if(/<html|<body|<div|<p[ >]/i.test(text))text=stripHtml(text);
+  if(text.trim().length>20){if(/\.(xlsx|xls|csv)$/i.test(name)||/spreadsheet|excel|csv/.test(mime||'')){const csv=mdToCsv(text);if(csv)return{file:new File([csv],name.replace(/\.(xlsx|xls|csv)$/i,'')+'.csv',{type:'text/csv'})}}return{text}}
+  return{}}
+function mailText(p){const{m}=fieldMap(typeof p==='string'?{body:p}:p||{}),s=k=>{const v=pickF(m,k);return v==null?'':String(v)};const bodies=[],seen=new Set();
+  const walk=(o,d)=>{if(d>7||!o||typeof o!=='object')return;for(const[k,v]of Object.entries(o)){const n=nk(k);
+      if(typeof v==='string'&&['body','text','plaintext','textbody','bodytext','content','snippet','bodypreview','html','htmlbody','markdown'].includes(n)){const t=/html/.test(n)||/<html|<div|<p[ >]/i.test(v)?stripHtml(v):v.trim();if(t.length>20&&!seen.has(t)){seen.add(t);bodies.push(t)}}
+      else if(v&&typeof v==='object')walk(v,d+1)}};
+  walk(typeof p==='string'?{body:p}:p,0);const subject=s(['subject','title']);
+  return{subject,text:[subject&&'Subject: '+subject,s(['from','from.name','from.emailaddress.address','sender'])&&'From: '+s(['from','from.name','from.emailaddress.address','sender']),s(['date','receiveddatetime','sentdatetime'])&&'Date: '+s(['date','receiveddatetime','sentdatetime']),'',bodies.filter(b=>!bodies.some(o=>o!==b&&o.length>b.length&&o.includes(b))).join('\n\n----\n\n')].filter(x=>x!=null&&x!==false).join('\n').trim()}}
+async function cxRead(c,i){const f=(cx.items[c.id]||[])[i];if(!f||cx.busy[c.id])return;if(onTrial()&&!trialLeft()){paywall(null);return}
+  cx.busy[c.id]=true;renderConnect();busy(`Reading ${f.name}…`);
+  try{let p=null,err=null;for(const tool of c.search.read){try{p=await callSmart(c,tool,{id:String(f.ref),uri:String(f.ref),needs:true});if(p!=null&&p!=='')break}catch(e){err=e}}
+    if(p==null||p===''){if(err)throw err;throw{code:'empty'}}busy('');
+    if(c.search.kind==='mail'){const{subject,text}=mailText(p);if(text.replace(/\s/g,'').length<20)throw{code:'empty'};const d=addDoc(subject||f.name,text);d.from=c.label;d.ext=`${c.id}:${f.ref}`;await after([d])}
+    else{const got=fileFromPayload(p,f.name,f.mime);
+      if(got.file){const n0=S.docs.length;await ingest([got.file]);if(S.docs.length===n0)throw{code:'empty'}}else if(got.text){const d=addDoc(f.name,got.text);d.from=c.label;await after([d])}else throw{code:'empty'}}
+    cx.out[c.id]=[{ok:true,t:`Imported ${f.name}.`}];log('Connected import',`${c.label}: ${f.name}`)}
+  catch(e){busy('');cx.out[c.id]=[{ok:false,t:`${f.name}: ${cxErr(e,c)}`}]}
+  cx.busy[c.id]=false;renderConnect()}
+/* link-based services: Google Docs, Sheets and Slides */
+const gid=s=>{s=String(s||'').trim();const m=s.match(/\/d\/([a-zA-Z0-9_-]{15,})/)||s.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);return m?m[1]:/^[a-zA-Z0-9_-]{15,}$/.test(s)?s:null};
+function summaryText(){const ex=R.filter(g=>g.status==='exception'&&!resOf(g)),mt=R.filter(g=>g.status==='matched'),op=R.filter(g=>g.status==='open'),probs=S.docs.filter(d=>issuesOf(d).some(i=>i.sev==='high'));
+  return[`TrancheSync reconciliation summary, ${today()}`,'',`${plural(S.docs.length,'document')} in ${plural(R.length,'group')}: ${mt.length} matched, ${ex.length} exceptions to decide, ${op.length} open.`,
+    probs.length?`${plural(probs.length,'document')} with high-severity problems.`:'No high-severity problems found.','',
+    ...(ex.length?['Exceptions to decide:',...ex.slice(0,15).map(g=>`- ${g.label}, ${g.party||'unknown counterparty'}: ${g.checks.filter(x=>x.lvl==='exc').map(x=>x.msg).join('; ')||'needs review'}`),'']:[]),
+    ...(probs.length?['Documents with high-severity problems:',...probs.slice(0,15).map(d=>`- ${d.number||d.name}: ${issuesOf(d).filter(i=>i.sev==='high').map(i=>i.title).join('; ')}`)]:[])].join('\n')}
+function linkCtx(c,mode,id){const sum=summaryText();
+  if(mode==='read')return{id,uri:id,range:'A1:Z2000',needs:true};
+  if(c.id==='gsheets'){const rows=[['Reference','Counterparty','Status','Currency','PO amount','Invoiced','Paid','Variance','Issues']].concat(R.map(g=>[g.label,g.party||'',resOf(g)||g.status,g.cur||'',numc(g.poAmt),numc(g.inv),numc(g.paid),numc(g.variance),g.checks.filter(x=>x.lvl!=='ok').map(x=>x.msg).join('; ')]));
+    return{id,range:'A1',values:rows,valueInput:true,write:true,needs:true}}
+  if(c.id==='gdocs')return{id,content:sum+'\n\n',requests:[{insertText:{location:{index:1},text:sum+'\n\n'}}],write:true,needs:true};
+  const sid='ts'+Date.now().toString(36),t=sid+'t',b=sid+'b',lines=sum.split('\n'),title=lines[0],body=lines.slice(2).filter(Boolean).slice(0,12).join('\n');
+  return{id,content:sum,requests:[{createSlide:{objectId:sid,slideLayoutReference:{predefinedLayout:'TITLE_AND_BODY'},placeholderIdMappings:[{layoutPlaceholder:{type:'TITLE'},objectId:t},{layoutPlaceholder:{type:'BODY'},objectId:b}]}},{insertText:{objectId:t,text:title}},{insertText:{objectId:b,text:body}}],write:true,needs:true}}
+async function cxLink(c,mode){const id=gid(cx.link[c.id]);if(!id){cx.out[c.id]=[{ok:false,t:cxErr({code:'bad_link'},c)}];renderConnect();return}
+  if(mode==='read'&&onTrial()&&!trialLeft()){paywall(null);return}
+  cx.busy[c.id]=true;renderConnect();busy(mode==='read'?`Reading from ${c.label}…`:`Writing to ${c.label}…`);
+  try{const p=await callSmart(c,mode==='read'?c.link.read:c.link.write,linkCtx(c,mode,id));busy('');
+    if(mode==='read'){if(c.id==='gsheets'){const rows=records(p).length?null:(Array.isArray(p&&p.values)?p.values:Array.isArray(p)?p:null);
+        const csv=rows?rows.map(r=>(Array.isArray(r)?r:[r]).map(v=>{v=String(v??'');return/[",\n]/.test(v)?`"${v.replace(/"/g,'""')}"`:v}).join(',')).join('\n'):mdToCsv(typeof p==='string'?p:JSON.stringify(p));
+        if(!csv)throw{code:'empty'};const n0=S.docs.length;await ingest([new File([csv],'Google Sheet '+id.slice(0,6)+'.csv',{type:'text/csv'})]);if(S.docs.length===n0)throw{code:'empty'}}
+      else{const got=fileFromPayload(p,`${c.label} ${id.slice(0,6)}`);if(!got.text)throw{code:'empty'};const d=addDoc(`${c.label} ${id.slice(0,6)}`,got.text);d.from=c.label;await after([d])}
+      cx.out[c.id]=[{ok:true,t:'Imported.'}];log('Connected import',`${c.label}: ${id}`)}
+    else{cx.out[c.id]=[{ok:true,t:c.id==='gsheets'?`Wrote ${plural(R.length,'row')} to the Sheet.`:c.id==='gdocs'?'Summary written at the top of the Doc.':'Summary slide added.'}];log('Report sent',`${c.label}: ${id}`)}}
+  catch(e){busy('');cx.out[c.id]=[{ok:false,t:cxErr(e,c)+(mode==='write'&&e&&['server_unavailable','upstream_error'].includes(e.code)?' Check the file before trying again.':'')}]}
+  cx.busy[c.id]=false;renderConnect()}
+async function workbookBlob(){await need('xlsx');const X=window.XLSX,wb=X.utils.book_new();
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([['Reference','Counterparty','Status','Currency','PO amount','Invoiced','Paid','Variance','Issues']].concat(R.map(g=>[g.label,g.party||'',resOf(g)||g.status,g.cur||'',numc(g.poAmt),numc(g.inv),numc(g.paid),numc(g.variance),g.checks.filter(x=>x.lvl!=='ok').map(x=>x.msg).join('; ')]))),'Reconciliation');
+  X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([['File','Type','Number','PO ref','Invoice ref','Counterparty','Date','Currency','Amount','Source','Problems']].concat(S.docs.map(d=>[d.name,TYPE[d.type]||'Unclassified',d.number||'',d.poRef||'',d.invRef||'',d.party||'',d.date||'',d.currency||'',numc(d.amount),srcOf(d),issuesOf(d).filter(i=>i.sev!=='low').map(i=>i.title).join('; ')]))),'Documents');
+  return X.write(wb,{bookType:'xlsx',type:'array'})}
+async function cxAct(c,a){if(cx.busy[c.id])return;cx.busy[c.id]=true;renderConnect();busy('Saving to '+c.label+'…');
+  try{const buf=await workbookBlob(),name=`TrancheSync ${today()}.xlsx`,mime='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';let b64='';
+    if(!cx.fileArgs){const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=32768)b64+=String.fromCharCode.apply(null,u.subarray(i,i+32768));b64=btoa(b64)}
+    const textAlt=[['Reference','Counterparty','Status','Currency','PO amount','Invoiced','Paid','Variance','Issues']].concat(R.map(g=>[g.label,g.party||'',resOf(g)||g.status,g.cur||'',numc(g.poAmt),numc(g.inv),numc(g.paid),numc(g.variance),g.checks.filter(x=>x.lvl!=='ok').map(x=>x.msg).join('; ')])).map(r=>r.map(q).join(',')).join('\n');
+    const p=await callSmart(c,a.tool,{title:name,mime,file:{data:new Blob([buf],{type:mime}),name,type:mime},b64,textAlt,write:true,needs:true});busy('');
+    const{m}=fieldMap(typeof p==='object'&&p?p:{}),url=pickF(m,['weburl','webviewlink','url','link','alternatelink']);
+    cx.out[c.id]=[{ok:true,t:`Saved ${name} to ${c.label}.`,url:typeof url==='string'&&/^https:\/\//.test(url)?url:null}];log('Report sent',`${c.label}: ${name}`)}
+  catch(e){busy('');cx.out[c.id]=[{ok:false,t:cxErr(e,c)+(e&&['server_unavailable','upstream_error'].includes(e.code)?' Check Drive before trying again.':'')}]}
+  cx.busy[c.id]=false;renderConnect()}
+function cxCard(c){const st=cxStat(c),b=!!cx.busy[c.id],last=S.sync&&S.sync[c.id],out=cx.out[c.id]||[],dis=b||!st.can?' disabled':'';let body='';
+  if(c.search){const its=cx.items[c.id]||[];
+    body=`<form class="row" data-cxq="${c.id}" style="flex-wrap:nowrap"><input type="search" name="q" value="${esc(cx.q[c.id]||'')}" placeholder="${esc(c.search.ph)}" aria-label="Search ${esc(c.label)}" style="flex:1;min-width:0"><button class="pri"${dis}>${b?'Working…':'Search'}</button></form>
+      ${its.length?`<ul class="cxf">${its.map((f,i)=>`<li><span style="min-width:0"><b style="font-weight:600;word-break:break-word">${esc(f.name)}</b>${f.sub?`<span class="small mute" style="display:block;word-break:break-word">${esc(f.sub)}</span>`:''}</span><button data-cxread="${c.id}:${i}"${dis}>Import</button></li>`).join('')}</ul>`:''}
+      ${(c.acts||[]).map(a=>`<div class="row"><button data-cxact="${c.id}:${a.id}"${dis}>${esc(a.label)}</button></div>`).join('')}`}
+  else if(c.link)body=`<input type="url" data-cxlink="${c.id}" value="${esc(cx.link[c.id]||'')}" placeholder="${esc(c.link.ph)}" aria-label="${esc(c.link.ph)}"><div class="row"><button class="pri" data-cxdo="${c.id}:read"${dis}>${esc(c.link.readLbl)}</button><button data-cxdo="${c.id}:write"${dis}>${esc(c.link.writeLbl)}</button></div>`;
+  else body=`<div class="cxsets">${setsOf(c).map((s,i)=>`<label><input type="checkbox" data-cxset="${c.id}:${i}"${cxOn(c,i)?' checked':''}>${esc(s.label)}</label>`).join('')}</div>
+      <div class="row"><button class="pri" data-cximport="${c.id}"${dis}>${b?'Importing…':'Import'}</button>${last?`<span class="small mute">Last import ${esc(when(last.at))}, ${plural(last.n,'new record')}</span>`:''}</div>`;
+  const linkBtn=WEB&&st.link&&WEB.linkUrl?`<a class="btnlink pri" href="${esc(WEB.linkUrl(c.server))}">Link ${esc(WEB.linkName?WEB.linkName(c.server):c.label.split(' ')[0])}</a>`:!WEB&&st.link?`<a class="btnlink" href="https://claude.ai/settings/connectors" target="_blank" rel="noopener">Open Claude connectors</a>`:'';
+  const unlink=WEB&&st.unlink&&WEB.unlink?`<button class="link small" data-cxunlink="${esc(c.server)}">Unlink</button>`:'';
+  const hideBody=WEB&&(st.link&&!st.can||c.claudeOnly);
+  return`<div class="cxc"><div class="cxh"><span class="cxl" aria-hidden="true">${esc(c.ini)}</span><div style="min-width:0"><b>${esc(c.label)}</b><div class="small mute">${esc(WEB&&c.webWhat?c.webWhat:c.what)}</div></div><span class="cxs ${st.cls}">${esc(st.t)}</span></div>
+    ${st.help?`<p class="small mute" style="margin:0">${esc(st.help)}</p>`:''}${linkBtn||unlink?`<div class="row">${linkBtn}${unlink}</div>`:''}${hideBody?'':body}
+    ${out.length?`<ul class="cxout" aria-live="polite">${out.map(o=>`<li class="${o.ok?'':'bad'}">${esc(o.t)}${o.url?` <a href="${esc(o.url)}" target="_blank" rel="noopener">Open</a>`:''}</li>`).join('')}</ul>`:''}
+    ${c.more&&!(WEB&&c.web)?`<p class="small mute" style="margin:0">${esc(c.more)}</p>`:''}</div>`}
+function renderConnect(){const el=$('#cxList');if(!el)return;const nt=$('#cxNote');nt.hidden=!cx.page;nt.textContent=cx.page||'';
+  const linked=cx.servers?new Set(cx.servers.filter(s=>s.tools&&s.tools.length&&s.authStatus==='connected').map(s=>s.server)):new Set();
+  $('#cConn').textContent=String(CONN.filter(c=>linked.has(c.server)).length||'');
+  const hasFocus=document.activeElement&&el.contains(document.activeElement)?document.activeElement.getAttribute('data-cxlink'):null;
+  el.innerHTML=GROUPS.map(([g,t,d])=>`<h2 class="sec">${esc(t)}</h2><p class="small mute" style="margin:-4px 2px 12px">${esc(d)}</p><div class="cx">${CONN.filter(c=>c.g===g).map(cxCard).join('')}</div>`).join('');
+  if(hasFocus){const i=el.querySelector(`[data-cxlink="${hasFocus}"]`);if(i)i.focus()}}
+$('#cxList').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,byId=id=>CONN.find(x=>x.id===id);
+  if(d.cximport){const c=byId(d.cximport);if(c)cxImport(c)}
+  else if(d.cxread){const[id,i]=d.cxread.split(':');cxRead(byId(id),+i)}
+  else if(d.cxdo){const[id,m]=d.cxdo.split(':');cxLink(byId(id),m)}
+  else if(d.cxact){const[id,a]=d.cxact.split(':'),c=byId(id);cxAct(c,c.acts.find(x=>x.id===a))}
+  else if(d.cxunlink&&WEB&&WEB.unlink){await WEB.unlink(d.cxunlink);cxRefresh()}});
+$('#cxList').addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.cxset;if(!k)return;S.cxSel=S.cxSel||{};S.cxSel[k]=e.target.checked;save()});
+$('#cxList').addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.cxlink;if(k)cx.link[k]=e.target.value});
+$('#cxList').addEventListener('submit',e=>{e.preventDefault();const f=e.target.closest('form[data-cxq]');if(!f)return;cxSearch(CONN.find(x=>x.id===f.dataset.cxq),f.elements.q.value)});
+(async()=>{MCP=await cap('mcp');cxRefresh()})();
+(async()=>{DL=await cap('downloads');$$('.dl').forEach(b=>b.hidden=!DL)})();
+window.addEventListener('hashchange',show);
+show();render();setSync();renderApp();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+# TrancheSync website and app
+
+This is TrancheSync as its own website. People can also install it as an app on a phone, tablet or computer.
+It is the same app page that runs inside Claude, plus a small server that provides:
+
+- **AI checks** using *your* Claude API key. The key stays on the server and is never sent to the browser.
+- **Accounts.** People sign in with Google, Microsoft, Intuit or Xero, and their workspace saves to the site.
+- **Integrations.** Each person links their own Google Drive, Docs, Sheets, Slides, Gmail, Microsoft 365 (OneDrive, SharePoint, Outlook), QuickBooks Online and Xero.
+- **An installable app.** It has an icon, opens in its own window and works offline.
+
+NetSuite, BILL and the QuickBooks bank feed work only when TrancheSync is opened inside Claude, through Claude's connectors. On the website those cards say "In Claude only".
+
+## Put it online (about 15 minutes)
+
+1. **GitHub.** Make a new private repository called `tranchesync-website` at https://github.com/new, then upload this folder's files to it (Add file, then Upload files). Leave out `node_modules` and `data`.
+2. **Render.** Sign up at https://render.com with your GitHub account. Choose New, then Blueprint, and pick `tranchesync-website`. Render reads `render.yaml`.
+3. **Your Claude API key.** Render asks for `ANTHROPIC_API_KEY`. Paste the key from the Claude Console. `SESSION_SECRET` is made for you.
+4. **Deploy.** When it finishes, Render shows your link, like `https://tranchesync.onrender.com`. The site and the installable app work there right away.
+5. **Your own domain (optional).** Buy one from any registrar, such as Cloudflare, Namecheap or Porkbun. In Render, open the service, then Settings, then Custom Domains, add it, and copy the DNS records Render shows into your registrar. Then set `BASE_URL` to `https://your-domain` in Render's Environment tab.
+6. **Sign-in and integrations (optional).** Set up the ones you want, below. Add their keys in Render's Environment tab.
+
+`render.yaml` was written without access to Render's current docs. If Render reports a problem with it, use New, then Web Service instead:
+- Build command: `npm ci && npm run build`
+- Start command: `npm start`
+- Add a disk mounted at `/var/data`.
+- Set `NODE_ENV=production`, `DATA_DIR=/var/data` and `SESSION_SECRET`, plus your key.
+
+The `Dockerfile` also works on any host that runs containers.
+
+## Run it on your computer
+
+You need Node.js 20.12 or newer.
+
+```bash
+npm install
+cp .env.example .env      # then edit .env
+npm run dev               # builds the page and starts the server
+```
+
+Open http://localhost:3000.
+
+- **With nothing filled in:** the app runs with the rule checks, and documents stay in the browser.
+- **To turn on AI:** add `ANTHROPIC_API_KEY`, from the Claude Console under Settings, then API keys.
+- **To turn on accounts and integrations:** add at least one sign-in (below).
+
+## Put it online
+
+Any Node host with a persistent disk works, such as Render, Railway, Fly.io or a small virtual server.
+There is also a `Dockerfile`; mount a volume at `/data`.
+
+1. Use a domain with **HTTPS**. Sign-in cookies and app installs need it.
+2. Set these environment variables on the host:
+   - `NODE_ENV=production`
+   - `BASE_URL=https://your-domain`
+   - `SESSION_SECRET`: make one with `openssl rand -hex 32`
+   - `ANTHROPIC_API_KEY`
+   - the sign-ins you set up
+   - `DATA_DIR`: a folder on the persistent disk
+3. Start command: `npm start`. Build command: `npm install && npm run build`.
+4. Fill in `public/privacy.html` (it is a template) and keep it reachable. Google requires a privacy policy.
+
+Keep `SESSION_SECRET` safe and fixed. It encrypts everyone's linked-service tokens, so changing it signs everyone out and drops their links.
+
+### Costs and limits
+
+- Every AI check is billed to your Claude API account.
+- By default AI needs sign-in, and each person gets `AI_LIMIT_PER_HOUR` checks an hour (60).
+- Reading uses `claude-haiku-5-5`; problem reviews use `claude-opus-5-5`.
+- Workspaces are capped at `DB_QUOTA_MB` per person (100 MB).
+- Accounts and workspaces are kept as files in `DATA_DIR`. That suits one server. Move them to a database before you run several servers behind a load balancer.
+
+## Setting up each sign-in
+
+Each one is optional. When you register the app with a provider, give it this redirect address:
+`<BASE_URL>/auth/<google|microsoft|quickbooks|xero>/callback`
+
+**Google** (sign-in, Drive, Docs, Sheets, Slides, Gmail)
+1. In Google Cloud Console, create a project and turn on these APIs: Drive, Docs, Sheets, Slides and Gmail.
+2. Set up the OAuth consent screen, then create an OAuth client of type *Web application*.
+3. Put the client ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. Each Google service asks for its own permission the first time someone links it.
+
+Until Google verifies your app, only test users you list can link. Gmail and Drive reading use *restricted* scopes (`gmail.readonly`, `drive.readonly`). This server keeps and transmits that data, so going public needs Google's restricted-scope verification and a yearly third-party security assessment (CASA). Plan for several weeks. Docs, Sheets and Slides need the lighter sensitive-scope review.
+
+**Microsoft** (sign-in, OneDrive and SharePoint files, Outlook email)
+1. In the Microsoft Entra admin center, go to App registrations and create a new registration for "accounts in any organizational directory and personal Microsoft accounts".
+2. Add a *Web* redirect address and a client secret.
+3. Add these delegated permissions: `User.Read`, `Files.Read.All`, `Sites.Read.All`, `Mail.Read`, `offline_access`.
+
+Complete **publisher verification**. Without it, people in most organizations cannot approve a new multi-tenant app themselves.
+
+**QuickBooks Online**
+1. At developer.intuit.com, create an app with the Accounting scope and add the redirect address.
+2. Development keys use the sandbox (`QUICKBOOKS_ENV=sandbox`).
+3. Production keys need Intuit's app assessment; then set `QUICKBOOKS_ENV=production`.
+
+The website imports bills, purchase orders, bill payments and sales invoices. Inside Claude, QuickBooks offers sales invoices only.
+
+**Xero**
+1. At developer.xero.com, create a *Web app* and add the redirect address.
+2. Apps created after 2 March 2026 use granular scopes. The default is `accounting.invoices.read accounting.banktransactions.read`.
+3. Older apps that still use broad scopes can set `XERO_SCOPES=accounting.transactions.read`.
+
+## Installing it as an app
+
+- **Android, Chrome or Edge on a computer:** the "Install app" button, or the install icon in the address bar.
+- **iPhone and iPad:** Safari, then Share, then Add to Home Screen. The app shows these steps itself.
+- **Mac Safari:** File, then Add to Dock.
+
+The app opens in its own window and starts offline. Signing in, AI and integrations need a connection.
+
+### App stores (optional)
+
+[PWABuilder](https://www.pwabuilder.com) turns the live site into store packages:
+
+- **Google Play:** a Trusted Web Activity. Put the `assetlinks.json` it gives you at `public/.well-known/assetlinks.json` and the server publishes it. Without that file Android shows a browser bar inside the app.
+- **Microsoft Store**
+- **iOS:** PWABuilder's iOS package is experimental. Apple also reviews apps that mostly wrap a website strictly, so expect to add native touches for the App Store.
+
+Each store needs its own developer account. Google and Microsoft charge a one-time fee; Apple charges yearly.
+
+## What is not included yet
+
+- **Payments:** the plans and billing page is a demo and charges nothing. Use Stripe or similar before selling plans.
+- **Email and password sign-in:** sign-in is only through Google, Microsoft, Intuit or Xero.
+- **Email attachments:** they stay in Gmail or Outlook. Save one and add it, or import it from Drive or OneDrive.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `server.js` | The server: sign-in, saved workspaces, AI, integrations, security headers |
+| `public/web-runtime.js` | Lets the app page use the server: AI, storage, integrations, install, account menu |
+| `src/index.html` | The app page, the same file published in Claude |
+| `src/sw.js` | Offline support. `npm run build` writes it to `public/sw.js` with a version stamp |
+| `scripts/build.js` | Builds `public/index.html` from `src/index.html` for the website |
+| `public/manifest.webmanifest`, `public/icons/` | App name, colors and icons |
+| `public/privacy.html` | Privacy policy template |
+| `render.yaml` | One-click setup for Render |
+
+To update the app page, replace `src/index.html` with the newer version and run `npm run build`.
