@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId site.appId
-        minSdk 23
+        minSdk 24
         targetSdk 36
         // each GitHub Actions build counts up, as Google Play needs
         versionCode Integer.parseInt((project.findProperty('versionCode') ?: '1').toString())
