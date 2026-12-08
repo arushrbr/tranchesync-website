@@ -79,7 +79,10 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-latest
+    # GitHub's Apple-silicon Macs are often full, so this uses its Intel Macs. To change it, set the
+    # repository variable IOS_RUNNER (for example macos-latest).
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-15-intel' }}
+    timeout-minutes: 60
     env:
       HAS_ASC: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
     steps:
