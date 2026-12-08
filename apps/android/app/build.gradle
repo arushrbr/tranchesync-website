@@ -1,0 +1,58 @@
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application'
+}
+
+// The site, app id and version come from apps/site.json (run apps/tools/set-site.mjs after changing it).
+def site = new JsonSlurper().parse(file('../../site.json'))
+
+// Signing for Google Play: GitHub Actions sets these from the repository's secrets (see apps/README.md).
+def keystoreFile = System.getenv('ANDROID_KEYSTORE_FILE')
+
+android {
+    namespace 'com.tranchesync.twa'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId site.appId
+        minSdk 23
+        targetSdk 36
+        // each GitHub Actions build counts up, as Google Play needs
+        versionCode Integer.parseInt((project.findProperty('versionCode') ?: '1').toString())
+        versionName site.version
+        manifestPlaceholders = [hostName: new URI(site.url).host]
+    }
+
+    if (keystoreFile) {
+        signingConfigs {
+            upload {
+                storeFile file(keystoreFile)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            if (keystoreFile) signingConfig signingConfigs.upload
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

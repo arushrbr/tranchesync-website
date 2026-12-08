@@ -1,0 +1,17 @@
+{
+  "appId": "com.tranchesync.app",
+  "appName": "TrancheSync",
+  "webDir": "www",
+  "backgroundColor": "#0a0b0f",
+  "server": {
+    "url": "https://tranchesync-ai.onrender.com",
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "appendUserAgent": "TrancheSyncApp/ios",
+    "backgroundColor": "#0a0b0f",
+    "contentInset": "never",
+    "preferredContentMode": "mobile",
+    "webContentsDebuggingEnabled": false
+  }
+}

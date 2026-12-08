@@ -7,6 +7,17 @@
   'use strict';
   // TS_STATIC: the browser-only copy published on GitHub Pages, with no server behind it
   const STATIC = !!window.TS_STATIC;
+  // APP: 'ios' inside the App Store app (apps/ios), 'android' inside the Google Play app (apps/android), else null
+  const APP = (() => {
+    if (/TrancheSyncApp\/ios/.test(navigator.userAgent)) return 'ios';
+    try {
+      const q = new URLSearchParams(location.search);
+      if (q.get('app') === 'android' || /^android-app:\/\//.test(document.referrer)) sessionStorage.setItem('ts.app', 'android');
+      if (q.has('app')) { q.delete('app'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
+      return sessionStorage.getItem('ts.app') === 'android' ? 'android' : null;
+    } catch (e) { return null; }
+  })();
+  const nativeCall = (method, options) => window.Capacitor && typeof window.Capacitor.nativePromise === 'function' ? window.Capacitor.nativePromise('TrancheSync', method, options) : Promise.reject(new Error('no app'));
   const err = (code, message, extra) => Object.assign(new Error(message || code), { code }, extra || {});
   async function J(url, opt) {
     opt = opt || {};
@@ -27,6 +38,14 @@
     try { const [c, m] = await Promise.all([J('/api/config'), J('/api/me')]); CFG = c; ME = m; } catch (e) {}
   })();
 
+  // In the iPhone app, Apple's rules ask for Sign in with Apple wherever Google or another sign-in is offered,
+  // so the others show there only when it is set up, and it comes first.
+  const providers = () => {
+    const l = CFG.signInWith || [];
+    if (APP !== 'ios') return l;
+    const a = l.filter(p => p.id === 'apple');
+    return a.length ? a.concat(l.filter(p => p.id !== 'apple')) : [];
+  };
   /* which site sign-in covers which service */
   const PROV = { 'Google Drive': 'google', 'Google Docs': 'google', 'Google Sheets': 'google', 'Google Slides': 'google', Gmail: 'google', 'Microsoft 365': 'microsoft', 'Intuit QuickBooks': 'quickbooks', Xero: 'xero' };
   const SAME = s => Object.keys(PROV).filter(x => PROV[x] === PROV[s]);
@@ -49,6 +68,7 @@
 
   window.TS_WEB = {
     account,
+    store: APP,
     canLink: s => !!(PROV[s] && CFG.services && CFG.services[s]),
     linkName: s => ({ google: 'Google', microsoft: 'Microsoft', quickbooks: 'QuickBooks', xero: 'Xero' })[PROV[s]] || s,
     linkUrl: s => '/auth/' + PROV[s] + '/start?service=' + encodeURIComponent(s),
@@ -107,6 +127,12 @@
     async save(o) {
       const name = String(o.filename || 'tranchesync.txt'), data = o.data;
       const blob = data instanceof Blob ? data : new Blob([data == null ? '' : String(data)], { type: /\.csv$/i.test(name) ? 'text/csv' : 'text/plain' });
+      // the iPhone app saves through the share sheet: Save to Files, Mail, AirDrop and so on
+      if (APP === 'ios') {
+        let r = null; try { r = await nativeCall('share', { name, data: await toB64(blob) }); } catch (e) { r = { status: 'failed' }; }
+        if (r && r.status === 'saved') return { status: 'saved' };
+        if (r && r.status === 'cancelled') throw err('declined', 'Not saved.');
+      }
       const u = URL.createObjectURL(blob), a = document.createElement('a');
       a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
       return { status: 'saved' };
@@ -160,7 +186,7 @@
         case 'user': return USER;
         case 'mcp': return CFG.offline || CFG.static ? null : MCP;
         case 'downloads': return DL;
-        case 'desktop': return DESK;
+        case 'desktop': return APP ? null : DESK;
         default: return null;
       }
     },
@@ -174,7 +200,7 @@
   }
   const here = () => (/^#[a-z]{2,20}$/.test(location.hash) ? location.hash : '#home');
   function providerLinks() {
-    return (CFG.signInWith || []).map(p => `<a class="pp" href="/auth/${esc(p.id)}/start?back=${encodeURIComponent(here())}" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--line2);border-radius:10px;text-decoration:none;color:var(--ink)">Continue with ${esc(p.label)}</a>`).join('');
+    return providers().map(p => `<a class="pp" href="/auth/${esc(p.id)}/start?back=${encodeURIComponent(here())}" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--line2);border-radius:10px;text-decoration:none;color:var(--ink)">Continue with ${esc(p.label)}</a>`).join('');
   }
   function signUp() {
     const d = dialogBox('tsSignup'), confirmOnly = !!ME.user && !verified();
@@ -192,7 +218,7 @@
       d.innerHTML = head('You are offline') + '<p class="mute" style="margin:0">Connect to the internet to sign up and check your free document. Example documents and the sample batch work offline.</p>' + close;
       wire(); d.showModal(); return;
     }
-    if (!CFG.emailSignIn && !(CFG.signInWith || []).length) {
+    if (!CFG.emailSignIn && !providers().length) {
       d.innerHTML = head('Sign-up is not open yet') + '<p class="mute" style="margin:0">The owner of this site has not set up sign-up yet, so the free document check is not available. Example documents and the sample batch still work.</p>' + close;
       wire(); d.showModal(); return;
     }
@@ -200,7 +226,7 @@
       d.innerHTML = head(confirmOnly ? 'Confirm your email' : 'Sign up to check your free document')
         + `<p class="mute" style="margin:0 0 14px">${confirmOnly ? 'Your free document check is tied to a confirmed email. Enter yours and we will send you a 6-digit code.' : 'Enter your email and we will send you a 6-digit code. Each email gets one free document check. Already signed up? This signs you back in.'}</p>`
         + (CFG.emailSignIn ? `<form id="tsMailF" style="display:grid;gap:10px"><label class="small mute" for="tsMail">Email</label><input id="tsMail" type="email" autocomplete="email" required maxlength="254" placeholder="you@company.com"><button class="pri" type="submit">Send code</button><p class="small" id="tsMailE" role="alert" style="margin:0;color:var(--red)"></p></form>` : '')
-        + (!confirmOnly && (CFG.signInWith || []).length ? `<div style="display:grid;gap:8px;margin-top:${CFG.emailSignIn ? 14 : 0}px">${CFG.emailSignIn ? '<div class="small mute" style="text-align:center">or</div>' : ''}${providerLinks()}</div>` : '')
+        + (!confirmOnly && providers().length ? `<div style="display:grid;gap:8px;margin-top:${CFG.emailSignIn ? 14 : 0}px">${CFG.emailSignIn ? '<div class="small mute" style="text-align:center">or</div>' : ''}${providerLinks()}</div>` : '')
         + close;
       wire();
       const f = d.querySelector('#tsMailF'); if (!f) return;
@@ -237,6 +263,10 @@
   // Without payments, the site owner gives plans by email (PLAN_EMAILS on the server).
   function planHelp(name) {
     const d = dialogBox('tsPlan'), c = CFG.contact;
+    if (APP) {
+      d.innerHTML = '<h3 id="tsPlanT" style="margin:0 0 8px;font-size:20px">Plans</h3><p class="mute" style="margin:0 0 12px">This account does not have a plan for more documents.</p><div class="row"><button type="button" class="pri" data-x>OK</button></div>';
+      d.querySelector('[data-x]').onclick = () => d.close(); d.showModal(); return;
+    }
     d.innerHTML = `<h3 id="tsPlanT" style="margin:0 0 8px;font-size:20px">Get ${esc(name || 'a plan')}</h3><p class="mute" style="margin:0 0 12px">Plans cannot be bought on this site yet. ${c ? `Email <a href="mailto:${esc(c)}?subject=${encodeURIComponent('TrancheSync ' + (name || 'plan'))}" style="color:var(--acc2)">${esc(c)}</a> from the email you signed up with, and your plan is turned on for that email.` : 'Ask the owner of this site to turn a plan on for the email you signed up with.'}</p>${ME.user && verified() ? `<p class="small mute" style="margin:0 0 12px">You are signed up as <b style="color:var(--ink)">${esc(ME.user.email)}</b>.</p>` : ''}<div class="row"><button class="pri" type="button" data-x>OK</button></div>`;
     d.querySelector('[data-x]').onclick = () => d.close(); d.showModal();
   }
@@ -261,12 +291,12 @@
       box.innerHTML = '<div class="small mute" style="padding:2px 10px">This free version runs in your browser: rule checks, matching and Excel export. Your documents stay on this device. Sign-in, AI checks and integrations come with the full TrancheSync server.</div>';
     } else if (!CFG.offline) {
       const nm = btn.querySelector('span[style*="flex:1"]'); if (nm) nm.textContent = 'Not signed in';
-      box.innerHTML = CFG.emailSignIn || (CFG.signInWith && CFG.signInWith.length)
-        ? `<div class="small mute" style="padding:2px 10px">Sign up to check one document free, save your work and link your services.</div>${CFG.emailSignIn ? '<button type="button" data-ts="email"><svg class="i"><use href="#i-check"/></svg>Sign up or sign in with email</button>' : ''}${(CFG.signInWith || []).map(p => `<a href="/auth/${esc(p.id)}/start?back=${encodeURIComponent(here())}" data-ts-signin><svg class="i"><use href="#i-plug"/></svg>Sign in with ${esc(p.label)}</a>`).join('')}`
+      box.innerHTML = CFG.emailSignIn || providers().length
+        ? `<div class="small mute" style="padding:2px 10px">Sign up to check one document free, save your work and link your services.</div>${CFG.emailSignIn ? '<button type="button" data-ts="email"><svg class="i"><use href="#i-check"/></svg>Sign up or sign in with email</button>' : ''}${providers().map(p => `<a href="/auth/${esc(p.id)}/start?back=${encodeURIComponent(here())}" data-ts-signin><svg class="i"><use href="#i-plug"/></svg>Sign in with ${esc(p.label)}</a>`).join('')}`
         : '<div class="small mute" style="padding:2px 10px">Your work is kept in this browser.</div>';
       box.querySelectorAll('[data-ts-signin]').forEach(a => a.addEventListener('click', () => { a.href = a.href.replace(/back=[^&]*/, 'back=' + encodeURIComponent(here())); }));
     } else box.innerHTML = '<div class="small mute" style="padding:2px 10px">You are offline. Your work is kept in this browser.</div>';
-    if (!standalone() && canAsk()) box.insertAdjacentHTML('beforeend', '<button type="button" data-ts="install"><svg class="i"><use href="#i-app"/></svg>Install the app</button>');
+    if (!APP && !standalone() && canAsk()) box.insertAdjacentHTML('beforeend', '<button type="button" data-ts="install"><svg class="i"><use href="#i-app"/></svg>Install the app</button>');
     box.insertAdjacentHTML('beforeend', '<a href="privacy.html" class="small" style="min-height:30px;color:var(--mute)">Privacy</a>');
   }
   document.addEventListener('click', async e => {

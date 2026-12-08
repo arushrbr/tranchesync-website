@@ -1,0 +1,146 @@
+# Builds the phone apps in apps/ (see apps/README.md).
+# Android: always builds a Google Play bundle (.aab) and a test APK. The bundle is signed for upload once the
+#   ANDROID_KEYSTORE_* secrets are set.
+# iPhone and iPad: always checks that the app builds. Once the App Store Connect secrets are set, it also
+#   signs the app and sends it to TestFlight, with no Mac needed.
+# Optional repository variables: APP_SITE_URL (your site, if it is not the one in apps/site.json) and APP_ID.
+name: Phone apps
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/**', 'public/web-runtime.js', '.github/workflows/apps.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Point the app at your site
+        env:
+          APP_SITE_URL: ${{ vars.APP_SITE_URL }}
+          APP_ID: ${{ vars.APP_ID }}
+        run: node apps/tools/set-site.mjs
+      - name: Get the upload key
+        if: env.HAS_KEY == 'true'
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Build the Google Play bundle and a test APK
+        working-directory: apps/android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace -PversionCode=${{ github.run_number }} bundleRelease assembleDebug
+      - name: Show the key fingerprint for ANDROID_CERT_SHA256
+        if: env.HAS_KEY == 'true'
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          FP=$(keytool -list -v -keystore "$ANDROID_KEYSTORE_FILE" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | sed -n 's/^.*SHA256: *//p' | head -1)
+          {
+            echo "### Android upload key"
+            echo "SHA-256 fingerprint: \`$FP\`"
+            echo
+            echo "Add it to ANDROID_CERT_SHA256 on your server, next to the app signing key fingerprint from Google Play (Test and release, App integrity)."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Note that the bundle is unsigned
+        if: env.HAS_KEY != 'true'
+        run: echo "The .aab is not signed for upload yet. Add the ANDROID_KEYSTORE_* secrets (see apps/README.md) to get one Google Play accepts." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-app
+          path: |
+            apps/android/app/build/outputs/bundle/release/*.aab
+            apps/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    env:
+      HAS_ASC: ${{ secrets.ASC_KEY_P8 != '' && secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/ios/package-lock.json
+      - name: Point the app at your site
+        env:
+          APP_SITE_URL: ${{ vars.APP_SITE_URL }}
+          APP_ID: ${{ vars.APP_ID }}
+        run: node apps/tools/set-site.mjs
+      - name: Install Capacitor and copy the app files
+        working-directory: apps/ios
+        run: |
+          npm ci
+          npx cap sync ios
+      - name: Build for the iPhone simulator (checks that the app compiles)
+        working-directory: apps/ios/ios/App
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+      - name: Sign and send to TestFlight
+        if: env.HAS_ASC == 'true'
+        working-directory: apps/ios/ios/App
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" -derivedDataPath "$RUNNER_TEMP/dd" "${AUTH[@]}" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION=${{ github.run_number }} archive | tail -40
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}" | tail -40
+          rm -f "$KEY"
+          echo "Sent build ${{ github.run_number }} to TestFlight. It shows in App Store Connect after Apple processes it (about 15 minutes)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Note how to send it to TestFlight
+        if: env.HAS_ASC != 'true'
+        run: echo "The iPhone app builds. Add the App Store Connect secrets (see apps/README.md) and each build is also sent to TestFlight." >> "$GITHUB_STEP_SUMMARY"

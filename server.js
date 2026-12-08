@@ -34,6 +34,11 @@ const RESEND_KEY = env.RESEND_API_KEY || '', EMAIL_FROM = env.EMAIL_FROM || '';
 const EMAIL_ON = !!(RESEND_KEY && EMAIL_FROM) || !PROD;
 // Without payments, plans are given by the site owner: PLAN_EMAILS=ana@example.com:business,lee@example.com:pro
 const PLAN_IDS = ['personal', 'business', 'pro'];
+// The phone apps (see apps/): the iPhone app's sign-in sheet returns to this scheme, and the Android app's
+// signing key fingerprints go in ANDROID_CERT_SHA256 so Android opens the site as an app, without a browser bar.
+const APP_SCHEME = /^[a-z][a-z0-9+.-]{1,30}$/.test(env.APP_SCHEME || '') ? env.APP_SCHEME : 'tranchesync';
+const ANDROID_PACKAGE = /^[A-Za-z][\w]*(\.[A-Za-z][\w]*)+$/.test(env.ANDROID_PACKAGE || '') ? env.ANDROID_PACKAGE : 'com.tranchesync.app';
+const ANDROID_CERTS = String(env.ANDROID_CERT_SHA256 || '').split(/[,\s]+/).map(x => x.replace(/:/g, '').toUpperCase()).filter(x => /^[0-9A-F]{64}$/.test(x)).map(x => x.match(/../g).join(':'));
 const QB_API = env.QUICKBOOKS_ENV === 'production' ? 'https://quickbooks.api.intuit.com' : 'https://sandbox-quickbooks.api.intuit.com';
 // Test runs only: send every provider and API call to a local stand-in instead of the real services.
 const OVR = !PROD && env.TEST_PROVIDER_BASE ? env.TEST_PROVIDER_BASE.replace(/\/$/, '') : null;
@@ -78,7 +83,31 @@ const PROV = {
     idScopes: ['openid', 'profile', 'email', 'offline_access'],
     services: { Xero: (env.XERO_SCOPES || 'accounting.invoices.read accounting.banktransactions.read').split(/\s+/).filter(Boolean) },
   },
+  // Sign in with Apple. The iPhone app needs it whenever Google or another sign-in is offered there.
+  apple: {
+    label: 'Apple', id: env.APPLE_SERVICES_ID, secret: appleKey() ? 'signed per request' : '', formPost: true, nonce: true,
+    auth: 'https://appleid.apple.com/auth/authorize', token: 'https://appleid.apple.com/auth/token', revoke: 'https://appleid.apple.com/auth/revoke',
+    idScopes: ['name', 'email'], extra: { response_mode: 'form_post' }, services: {},
+  },
 };
+// Apple's client secret is a short-lived token signed with the key from the Apple Developer site
+function appleKey() {
+  if (!env.APPLE_SERVICES_ID || !env.APPLE_TEAM_ID || !env.APPLE_KEY_ID || !env.APPLE_PRIVATE_KEY) return null;
+  let k = String(env.APPLE_PRIVATE_KEY).replace(/\\n/g, '\n').trim();
+  if (!k.includes('BEGIN')) k = `-----BEGIN PRIVATE KEY-----\n${k.replace(/\s+/g, '')}\n-----END PRIVATE KEY-----`;
+  try { return crypto.createPrivateKey(k); } catch { console.error('APPLE_PRIVATE_KEY is not a valid key. Paste the whole .p8 file from Apple.'); return null; }
+}
+let appleSecret = { v: '', exp: 0 };
+function appleClientSecret() {
+  const now = Math.floor(Date.now() / 1000);
+  if (appleSecret.exp - 600 > now) return appleSecret.v;
+  const enc = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const head = enc({ alg: 'ES256', kid: env.APPLE_KEY_ID }), body = enc({ iss: env.APPLE_TEAM_ID, iat: now, exp: now + 86400, aud: 'https://appleid.apple.com', sub: env.APPLE_SERVICES_ID });
+  const sig = crypto.sign('sha256', Buffer.from(head + '.' + body), { key: appleKey(), dsaEncoding: 'ieee-p1363' });
+  appleSecret = { v: `${head}.${body}.${sig.toString('base64url')}`, exp: now + 86400 };
+  return appleSecret.v;
+}
+const clientSecret = p => (p === 'apple' ? appleClientSecret() : PROV[p].secret);
 const on = p => !!(PROV[p] && PROV[p].id && PROV[p].secret);
 const SERVER_PROV = {};
 for (const [p, v] of Object.entries(PROV)) for (const s of Object.keys(v.services)) SERVER_PROV[s] = p;
@@ -107,7 +136,8 @@ function unpack(s) {
   try { const o = JSON.parse(Buffer.from(v, 'base64url').toString('utf8')); return o.exp && o.exp < Date.now() ? null : o; } catch { return null; }
 }
 const cookies = req => Object.fromEntries((req.headers.cookie || '').split(';').map(x => x.trim().split('=')).filter(x => x[0]).map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
-function setCookie(res, name, val, maxAgeS) { res.append('Set-Cookie', `${name}=${encodeURIComponent(val)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeS}${HTTPS ? '; Secure' : ''}`); }
+// SameSite=None only for the short sign-in cookie of a provider that sends people back with a form post (Apple)
+function setCookie(res, name, val, maxAgeS, site) { res.append('Set-Cookie', `${name}=${encodeURIComponent(val)}; Path=/; HttpOnly; SameSite=${site === 'None' && HTTPS ? 'None' : 'Lax'}; Max-Age=${maxAgeS}${HTTPS ? '; Secure' : ''}`); }
 // Over HTTPS the cookies get the __Host- prefix, so no other site or subdomain can set or replace them.
 const SID = HTTPS ? '__Host-ts_sid' : 'ts_sid', OAUTH = HTTPS ? '__Host-ts_oauth' : 'ts_oauth';
 // Each sign-in is a session the server keeps (by hash), so signing out or deleting the account ends it for real,
@@ -163,7 +193,7 @@ async function pool(items, n, fn) { const out = new Array(items.length); let i =
 async function tokenPost(p, params) {
   const P = PROV[p], body = new URLSearchParams(params), headers = { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' };
   if (P.basic) headers.Authorization = 'Basic ' + Buffer.from(`${P.id}:${P.secret}`).toString('base64');
-  else { body.set('client_id', P.id); body.set('client_secret', P.secret); }
+  else { body.set('client_id', P.id); body.set('client_secret', clientSecret(p)); }
   const r = await fetch(ext(P.token), { method: 'POST', headers, body, signal: AbortSignal.timeout(20000) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.access_token) throw E(r.status === 400 || r.status === 401 ? 'needs_reauth' : 'upstream_error', j.error_description || j.error || 'token request failed');
@@ -588,7 +618,8 @@ async function revoke(p, L) {
   const P = PROV[p]; if (!P.revoke || !L) return;
   const tokenVal = L.refresh || L.access;
   try {
-    if (p === 'google') await fetch(ext(P.revoke), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: tokenVal }), signal: AbortSignal.timeout(10000) });
+    if (p === 'apple') await fetch(ext(P.revoke), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: P.id, client_secret: clientSecret(p), token: tokenVal, token_type_hint: L.refresh ? 'refresh_token' : 'access_token' }), signal: AbortSignal.timeout(10000) });
+    else if (p === 'google') await fetch(ext(P.revoke), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: tokenVal }), signal: AbortSignal.timeout(10000) });
     else {
       const headers = { Authorization: 'Basic ' + Buffer.from(`${P.id}:${P.secret}`).toString('base64'), Accept: 'application/json' };
       if (p === 'quickbooks') await fetch(ext(P.revoke), { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tokenVal }), signal: AbortSignal.timeout(10000) });
@@ -606,6 +637,8 @@ app.post('/api/signout', (req, res) => { signOut(req, res); res.json({ ok: true 
 app.delete('/api/account', async (req, res) => {
   const uid = uidOf(req); if (!uid) return sendErr(res, 401, 'not_signed_in', 'Not signed in.');
   for (const p of Object.keys((store.users[uid] && store.users[uid].links) || {})) await revoke(p, linkOf(uid, p));
+  // Apple asks apps to end the Sign in with Apple link when the account is deleted
+  const tok = store.users[uid].signin && unseal(store.users[uid].signin); if (tok && PROV[tok.p]) await revoke(tok.p, tok);
   await fs.rm(path.join(DATA_DIR, 'db', uid), { recursive: true, force: true }); used.delete(uid);
   for (const [k, v] of Object.entries(store.ids)) if (v === uid) delete store.ids[k];
   delete store.users[uid]; saveStore(); setCookie(res, SID, '', 0); res.json({ ok: true });
@@ -613,61 +646,116 @@ app.delete('/api/account', async (req, res) => {
 
 /* sign-in and linking */
 const back = (res, msg, extra = '', hash = '#integrations') => res.redirect(`/?ts_msg=${msg}${extra}${hash}`);
+// The iPhone app signs in through Apple's sign-in sheet, which shares no cookies with the app. The sheet ends
+// at APP_SCHEME://auth?code=..., and the app then opens /auth/app/finish with that code and the secret whose
+// hash it sent at the start, so a code that leaks on the way is no use to anyone else.
+const toApp = (res, q) => res.redirect(`${APP_SCHEME}://auth?${new URLSearchParams(q)}`);
+const appCodes = new Map(), usedStates = new Map();   // code -> { exp, ch, r: what the sign-in found, hash }
+setInterval(() => { const now = Date.now(); for (const [k, c] of appCodes) if (c.exp < now) appCodes.delete(k); for (const [k, e] of usedStates) if (e < now) usedStates.delete(k); }, 60000).unref();
 app.get('/auth/:p/start', (req, res) => {
   const name = req.params.p, P = Object.hasOwn(PROV, name) ? PROV[name] : null;
-  if (!P || !on(name)) return back(res, 'not_set_up');
+  const inApp = req.query.app === 'ios' && /^[A-Za-z0-9_-]{43}$/.test(String(req.query.ch || '')) ? String(req.query.ch) : null;
+  if (!P || !on(name)) return inApp ? toApp(res, { error: 'not_set_up' }) : back(res, 'not_set_up');
   const service = typeof req.query.service === 'string' && Object.hasOwn(P.services, req.query.service) ? req.query.service : null;
   const hash = /^#[a-z]{2,20}$/.test(req.query.back || '') ? req.query.back : service ? '#integrations' : '#home';
-  if (limited('auth:' + req.ip, 60, 600e3)) return back(res, 'failed', '', hash);
-  const state = crypto.randomBytes(18).toString('base64url'), verifier = P.pkce ? crypto.randomBytes(32).toString('base64url') : null;
-  setCookie(res, OAUTH, pack({ state, p: name, service, verifier, hash, exp: Date.now() + 600e3 }), 600);
+  if (limited('auth:' + req.ip, 60, 600e3)) return inApp ? toApp(res, { error: 'failed' }) : back(res, 'failed', '', hash);
+  const state = crypto.randomBytes(18).toString('base64url'), verifier = P.pkce ? crypto.randomBytes(32).toString('base64url') : null, nonce = P.nonce ? crypto.randomBytes(18).toString('base64url') : null;
+  setCookie(res, OAUTH, pack({ state, p: name, service, verifier, nonce, hash, ch: inApp, exp: Date.now() + 600e3 }), 600, P.formPost ? 'None' : 'Lax');
   const q = new URLSearchParams({ client_id: P.id, redirect_uri: `${BASE_URL}/auth/${name}/callback`, response_type: 'code', scope: [...P.idScopes, ...(service ? P.services[service] : [])].join(' '), state, ...(P.extra || {}) });
   if (!service && name === 'google') q.delete('prompt');
+  if (nonce) q.set('nonce', nonce);
   if (verifier) { q.set('code_challenge', crypto.createHash('sha256').update(verifier).digest('base64url')); q.set('code_challenge_method', 'S256'); }
   res.redirect(ext(P.auth) + '?' + q);
 });
-app.get('/auth/:p/callback', async (req, res) => {
-  const name = req.params.p, st = unpack(cookies(req)[OAUTH]);
-  setCookie(res, OAUTH, '', 0);
-  const hash = (st && st.hash) || '#integrations';
-  if (!st || st.p !== name || !req.query.state || req.query.state !== st.state || !Object.hasOwn(PROV, name)) return back(res, 'failed', '', hash);
-  if (req.query.error || !req.query.code) return back(res, 'declined', '', hash);
+// First half of a sign-in: trade the code for tokens and find out who signed in and what was linked.
+async function exchange(name, st, q) {
   const P = PROV[name];
-  try {
-    const t = await tokenPost(name, { grant_type: 'authorization_code', code: String(req.query.code), redirect_uri: `${BASE_URL}/auth/${name}/callback`, ...(st.verifier ? { code_verifier: st.verifier } : {}) });
-    const c = jwtClaims(t.id_token), sub = c.oid && c.tid ? `${c.tid}.${c.oid}` : c.sub, ident = sub ? `${name}:${sub}` : null;
-    // Only the account someone signs in with can open their workspace later. An account linked while
-    // already signed in (a shared QuickBooks login, say) never becomes a way into this workspace.
-    let uid = uidOf(req);
-    if (!uid) {
-      uid = ident && store.ids[ident] && store.users[store.ids[ident]] ? store.ids[ident] : null;
-      if (!uid) { if (!ident) return back(res, 'failed', '', hash); uid = crypto.randomBytes(12).toString('hex'); store.users[uid] = { created: new Date().toISOString(), links: {}, via: P.label }; store.ids[ident] = uid; }
+  const t = await tokenPost(name, { grant_type: 'authorization_code', code: String(q.code), redirect_uri: `${BASE_URL}/auth/${name}/callback`, ...(st.verifier ? { code_verifier: st.verifier } : {}) });
+  const c = jwtClaims(t.id_token);
+  if (st.nonce && c.nonce !== st.nonce) throw E('failed', 'sign-in answer did not match the request');
+  // Apple sends the person's name only the first time, next to the code
+  if (name === 'apple' && typeof q.user === 'string') { try { const n = JSON.parse(q.user).name || {}; c.name = [n.firstName, n.lastName].filter(x => typeof x === 'string').join(' '); } catch {} }
+  const sub = c.oid && c.tid ? `${c.tid}.${c.oid}` : c.sub, r = { name, ident: sub ? `${name}:${sub}` : null, service: st.service || null };
+  r.claims = { name: str(c.name || c.given_name || c.email || c.preferred_username, 80), email: str(c.email || c.preferred_username, 120), verified: (c.email_verified === true || c.email_verified === 'true') && !!cleanEmail(c.email), confirmed: cleanEmail(c.email) };
+  if (name === 'apple' && t.refresh_token) r.signin = { p: 'apple', refresh: t.refresh_token };
+  if (st.service) {
+    r.tok = { access: t.access_token, refresh: t.refresh_token, exp: Date.now() + (+t.expires_in || 3600) * 1000, scope: t.scope || '' };
+    if (name === 'quickbooks') { if (!/^\d+$/.test(String(q.realmId || ''))) throw E('failed', 'no QuickBooks company'); r.extra = { realm: String(q.realmId) }; }
+    if (name === 'xero') {
+      const x = await fetch(ext('https://api.xero.com/connections'), { headers: { Authorization: `Bearer ${t.access_token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+      const orgs = (await x.json().catch(() => [])) || [], org = Array.isArray(orgs) && (orgs.find(o => o.tenantType === 'ORGANISATION') || orgs[0]);
+      if (!org) throw E('failed', 'no Xero organisation'); r.extra = { tenant: org.tenantId, tenantName: org.tenantName };
     }
-    const u = store.users[uid];
-    if (u.via === P.label || !u.name) { u.name = u.name || str(c.name || c.given_name || c.email || c.preferred_username, 80); u.email = u.email || str(c.email || c.preferred_username, 120); }
-    // only an email the provider says it has confirmed counts for the free check; otherwise the page asks for a code
-    if (u.via === P.label && !verifiedEmail(u) && (c.email_verified === true || c.email_verified === 'true') && cleanEmail(c.email)) { u.email = cleanEmail(c.email); u.emailVerified = true; }
-    if (st.service) {
-      const old = linkOf(uid, name) || {}, asked = [...P.idScopes, ...P.services[st.service]];
-      const L = { ...old, access: t.access_token, refresh: t.refresh_token || old.refresh, exp: Date.now() + (+t.expires_in || 3600) * 1000, scopes: t.scope ? String(t.scope).split(/[\s,]+/) : [...new Set([...(old.scopes || []), ...asked])], bad: false };
-      if (name === 'microsoft') L.scopes = L.scopes.map(s => s.replace(/^https:\/\/graph\.microsoft\.com\//i, ''));
-      if (name === 'quickbooks') { if (!/^\d+$/.test(String(req.query.realmId || ''))) return back(res, 'failed', '', hash); L.realm = String(req.query.realmId); }
-      if (name === 'xero') {
-        const r = await fetch(ext('https://api.xero.com/connections'), { headers: { Authorization: `Bearer ${t.access_token}`, Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
-        const orgs = (await r.json().catch(() => [])) || [], org = Array.isArray(orgs) && (orgs.find(o => o.tenantType === 'ORGANISATION') || orgs[0]);
-        if (!org) return back(res, 'failed', '', hash); L.tenant = org.tenantId; L.tenantName = org.tenantName;
-      }
-      setLink(uid, name, L);
-    } else saveStore();
+  }
+  return r;
+}
+// Second half: open (or make) the workspace and keep what was linked. Returns the account, or null.
+function applySignIn(req, r) {
+  const P = PROV[r.name];
+  // Only the account someone signs in with can open their workspace later. An account linked while
+  // already signed in (a shared QuickBooks login, say) never becomes a way into this workspace.
+  let uid = uidOf(req);
+  if (!uid) {
+    uid = r.ident && store.ids[r.ident] && store.users[store.ids[r.ident]] ? store.ids[r.ident] : null;
+    if (!uid) { if (!r.ident) return null; uid = crypto.randomBytes(12).toString('hex'); store.users[uid] = { created: new Date().toISOString(), links: {}, via: P.label }; store.ids[r.ident] = uid; }
+  }
+  const u = store.users[uid], c = r.claims;
+  if (u.via === P.label || !u.name) { u.name = u.name || c.name; u.email = u.email || c.email; }
+  // only an email the provider says it has confirmed counts for the free check; otherwise the page asks for a code
+  if (u.via === P.label && !verifiedEmail(u) && c.verified) { u.email = c.confirmed; u.emailVerified = true; }
+  if (r.signin && u.via === P.label) u.signin = seal(r.signin);
+  if (r.service) {
+    const old = linkOf(uid, r.name) || {}, asked = [...P.idScopes, ...P.services[r.service]];
+    const L = { ...old, access: r.tok.access, refresh: r.tok.refresh || old.refresh, exp: r.tok.exp, scopes: r.tok.scope ? String(r.tok.scope).split(/[\s,]+/) : [...new Set([...(old.scopes || []), ...asked])], bad: false, ...(r.extra || {}) };
+    if (r.name === 'microsoft') L.scopes = L.scopes.map(s => s.replace(/^https:\/\/graph\.microsoft\.com\//i, ''));
+    setLink(uid, r.name, L);
+  } else saveStore();
+  return uid;
+}
+async function callback(req, res) {
+  const name = req.params.p, st = unpack(cookies(req)[OAUTH]), q = req.method === 'POST' ? req.body || {} : req.query;
+  setCookie(res, OAUTH, '', 0);
+  const hash = (st && st.hash) || '#integrations', fail = code => (st && st.ch ? toApp(res, { error: code }) : back(res, code, '', hash));
+  if (!st || st.p !== name || !q.state || q.state !== st.state || !Object.hasOwn(PROV, name) || (req.method === 'POST' && !PROV[name].formPost) || usedStates.has(st.state)) return back(res, 'failed', '', hash);
+  usedStates.set(st.state, st.exp);   // each sign-in answer counts once, even if someone replays it
+  if (q.error || !q.code) return fail('declined');
+  try {
+    const r = await exchange(name, st, q);
+    if (st.ch) {
+      const code = crypto.randomBytes(24).toString('base64url');
+      appCodes.set(code, { exp: Date.now() + 180e3, ch: st.ch, r, hash });
+      return toApp(res, { code });
+    }
+    const uid = applySignIn(req, r); if (!uid) return back(res, 'failed', '', hash);
     signIn(req, res, uid);
-    back(res, st.service ? 'linked' : 'signedin', st.service ? '&svc=' + encodeURIComponent(st.service) : '', hash);
-  } catch (e) { console.error('sign-in failed for', name, e.message); back(res, 'failed', '', hash); }
+    back(res, r.service ? 'linked' : 'signedin', r.service ? '&svc=' + encodeURIComponent(r.service) : '', hash);
+  } catch (e) { console.error('sign-in failed for', name, e.message); fail('failed'); }
+}
+app.get('/auth/:p/callback', callback);
+app.post('/auth/:p/callback', express.urlencoded({ extended: false, limit: '20kb' }), callback);
+// The iPhone app opens this in its own web view, with a header no web page can add to a link.
+app.get('/auth/app/finish', (req, res) => {
+  if (req.get('X-TS-App') !== '1' || (req.get('Sec-Fetch-Site') || 'none') !== 'none') return back(res, 'failed', '', '#home');
+  if (req.query.error) return back(res, ['declined', 'not_set_up'].includes(req.query.error) ? req.query.error : 'failed', '', '#home');
+  if (limited('finish:' + req.ip, 30, 600e3)) return back(res, 'failed', '', '#home');
+  const code = String(req.query.code || ''), v = String(req.query.v || ''), a = appCodes.get(code);
+  appCodes.delete(code);
+  const ok = a && a.exp > Date.now() && /^[A-Za-z0-9_-]{43,128}$/.test(v) && crypto.timingSafeEqual(Buffer.from(crypto.createHash('sha256').update(v).digest('base64url')), Buffer.from(a.ch));
+  if (!ok) return back(res, 'failed', '', (a && a.hash) || '#home');
+  const uid = applySignIn(req, a.r); if (!uid) return back(res, 'failed', '', a.hash);
+  signIn(req, res, uid);
+  back(res, a.r.service ? 'linked' : 'signedin', a.r.service ? '&svc=' + encodeURIComponent(a.r.service) : '', a.hash);
 });
 
 /* the app itself */
 const PUB = path.join(ROOT, 'public');
-// for an Android app store listing (Trusted Web Activity): put assetlinks.json in public/.well-known/
-app.get('/.well-known/assetlinks.json', (req, res) => { const f = path.join(PUB, '.well-known', 'assetlinks.json'); fss.existsSync(f) ? res.type('application/json').sendFile(f) : res.status(404).json([]); });
+// The Android app (apps/android) opens the site full screen only once this file names its signing key:
+// set ANDROID_CERT_SHA256 (from Google Play, see apps/README.md), or put assetlinks.json in public/.well-known/
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=3600');
+  if (ANDROID_CERTS.length) return res.json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: ANDROID_CERTS } }]);
+  const f = path.join(PUB, '.well-known', 'assetlinks.json'); fss.existsSync(f) ? res.type('application/json').sendFile(f) : res.status(404).json([]);
+});
 if (!fss.existsSync(path.join(PUB, 'index.html'))) { console.error('Run "npm run build" first.'); process.exit(1); }
 app.use(express.static(PUB, {
   index: 'index.html',

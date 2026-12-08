@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>%NAME%</title>
+<style>
+  html,body{height:100%;margin:0;background:#0a0b0f;color:#e8ebf2;font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));box-sizing:border-box;text-align:center}
+  .logo{width:72px;height:72px;border-radius:18px;background:linear-gradient(135deg,#3d7bff,#38bdf8);display:grid;place-items:center}
+  h1{font-size:22px;margin:6px 0 0}
+  p{margin:0;max-width:340px;color:#9aa3b5}
+  button{margin-top:8px;min-height:48px;padding:0 26px;border:0;border-radius:12px;background:#3d7bff;color:#fff;font:600 16px/1 inherit;cursor:pointer}
+  button:active{opacity:.8}
+</style>
+</head>
+<body>
+<main>
+  <div class="logo" aria-hidden="true"><svg width="44" height="44" viewBox="7 7 18 18"><rect x="7" y="8.5" width="18" height="3.6" rx="1.8" fill="#fff"/><rect x="7" y="14.2" width="13" height="3.6" rx="1.8" fill="#fff" opacity=".85"/><rect x="7" y="19.9" width="8" height="3.6" rx="1.8" fill="#fff" opacity=".7"/><circle cx="22.5" cy="21.7" r="2.4" fill="#fff"/></svg></div>
+  <h1>You are offline</h1>
+  <p>%NAME% needs an internet connection to check documents and keep your work in your account. It opens again as soon as you are back online.</p>
+  <button type="button" id="again">Try again</button>
+</main>
+<script>
+  // The app shows this page when the TrancheSync site cannot be reached.
+  var SITE = '%SITE%/';
+  function go() { location.replace(SITE); }
+  document.getElementById('again').onclick = go;
+  addEventListener('online', go);
+</script>
+</body>
+</html>

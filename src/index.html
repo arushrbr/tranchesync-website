@@ -27,6 +27,7 @@ input,select,textarea{min-height:44px;padding:9px 12px;border:1px solid var(--li
 svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mute{color:var(--mute)}.small{font-size:13px}.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.scroll{overflow-x:auto}.neg{color:var(--red)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.store a[href="#billing"],.store #promo,.store #payPlans,.store #payCompare,.store #payNote{display:none!important}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -269,7 +270,7 @@ pre{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--bg);bor
   <details style="margin-top:14px"><summary class="small mute">Source text</summary><pre id="edText"></pre></details>
   <div class="row" style="margin-top:16px"><button class="pri" value="save">Save</button><button type="button" id="edReview" hidden>Review with AI</button><button type="button" id="edAi" hidden>Re-read fields with AI</button><button type="button" id="edDel" class="red">Delete</button><button value="cancel" class="ghost">Cancel</button></div>
 </form></dialog>
-<dialog id="pay" aria-labelledby="payT"><h3 id="payT" style="margin:0 0 8px;font-size:20px">Your free document check is used</h3><p class="mute" id="payMsg" style="margin:0 0 16px"></p><div class="pp" id="payPlans"></div><p class="small mute">Demo billing: no card is charged.</p><div class="row"><button class="ghost" id="payLater">Not now</button><button id="payCompare">Compare plans</button></div></dialog>
+<dialog id="pay" aria-labelledby="payT"><h3 id="payT" style="margin:0 0 8px;font-size:20px">Your free document check is used</h3><p class="mute" id="payMsg" style="margin:0 0 16px"></p><div class="pp" id="payPlans"></div><p class="small mute" id="payNote">Demo billing: no card is charged.</p><div class="row"><button class="ghost" id="payLater">Not now</button><button id="payCompare">Compare plans</button></div></dialog>
 <dialog id="cp"><h3 style="margin-top:0">Copy this text</h3><textarea id="cpText" rows="12" readonly></textarea><div class="row" style="margin-top:12px"><button class="pri" id="cpClose">Done</button></div></dialog>
 <div id="toast" role="status"></div>
 
@@ -607,6 +608,7 @@ function applyAcct(){if(!ACCT)return;const a=ACCT.state();S.tier=a.plan||'trial'
 function blocked(p){if(ACCT&&onTrial()&&!ACCT.verified()){ACCT.signUp();return true}if(onTrial()&&!trialLeft()){paywall(p);return true}return false}
 let pending=null;
 function paywall(p){pending=p||null;const n=p&&p.files?p.files.length:p&&p.text?1:0;
+  if(STORE){$('#payMsg').textContent='Your free document check is used. This account does not have a plan for more documents.';$('#payPlans').innerHTML='';if(!$('#pay').open)$('#pay').showModal();return}
   $('#payMsg').textContent=`Your free trial covered ${plural(TRIAL.inc,'document check')}, with the rule checks and an AI review. Choose a plan to ${n?'add '+plural(n,'more document')+' now':'keep adding documents'}.`;
   $('#payPlans').innerHTML=TIERS.map(x=>`<button class="ppb${x.id==='business'?' rec':''}" data-pay="${x.id}"><b>${x.name}${x.id==='business'?' <span class="tag">Most teams</span>':''}</b><span class="small mute">$${x.m.toLocaleString()} a month · ${x.inc.toLocaleString()} documents</span></button>`).join('');
   if(!$('#pay').open)$('#pay').showModal()}
@@ -633,7 +635,7 @@ function renderSum(){const ok=R.filter(g=>g.status==='matched'||resOf(g)==='appr
   const t=tier(),used=onTrial()?S.trialUsed:S.docs.length;$('#acctPlan').textContent=t.name.replace('Institutional ','');
   $('#acctUsage').innerHTML=`<div class="meter${used>t.inc?' over':''}"><i style="width:${Math.min(100,used/t.inc*100)}%"></i></div><div class="small">${onTrial()?`${Math.min(used,t.inc)} of ${plural(t.inc,'free document check')} used`:`${used.toLocaleString()} of ${t.inc.toLocaleString()} documents on ${t.name}`}</div>`;
   $('#promo').hidden=!!S.promoOff||S.tier==='pro';$('#promoT').textContent=onTrial()?(trialLeft()?'Free trial':'Free trial used'):'Go Institutional Pro';$('#promoD').textContent=onTrial()?(trialLeft()?'Your first document check is free. Pick a plan to check more.':'Pick a plan to keep checking documents.'):'3,000 documents a month, approval workflows and the full audit trail.';
-  const tn=$('#trialNote');tn.hidden=!onTrial();tn.innerHTML=trialLeft()?(ACCT&&!ACCT.verified()?'<b>Free trial:</b> <button class="link" data-signup="1" style="min-height:0">Sign up with your email</button> and your first document check is free, with the rule checks and an AI review. One free check per email.':'<b>Free trial:</b> your first document check is free, with the rule checks and an AI review.'):'<b>Your free document check is used.</b> <a href="#billing">Choose a plan</a> to add more documents.';
+  const tn=$('#trialNote');tn.hidden=!onTrial();tn.innerHTML=trialLeft()?(ACCT&&!ACCT.verified()?'<b>Free trial:</b> <button class="link" data-signup="1" style="min-height:0">Sign up with your email</button> and your first document check is free, with the rule checks and an AI review. One free check per email.':'<b>Free trial:</b> your first document check is free, with the rule checks and an AI review.'):(STORE?'<b>Your free document check is used.</b> This account does not have a plan for more documents.':'<b>Your free document check is used.</b> <a href="#billing">Choose a plan</a> to add more documents.');
   const top=R.filter(g=>g.status==='exception'&&!resOf(g)).slice(0,4);
   $('#attn').innerHTML=top.length?top.map(g=>`<a class="att" href="#exceptions"><div><b>${esc(g.label)}</b> <span class="mute">${esc(g.party)}</span><div class="small mute">${esc((g.checks.find(c=>c.lvl==='exc')||{}).msg||'')}</div></div><div>${badge(g)}</div></a>`).join(''):'<p class="empty" style="padding:18px 0">Nothing needs a decision right now.</p>'}
 function renderBoard(){$('#board').innerHTML=R.length?R.map(g=>{const on=S.openKey===g.key,v=g.variance;
@@ -672,7 +674,7 @@ function renderCheck(){const ids=(S.last||[]).filter(id=>byId(id));$('#check').h
   $('#checkTitle').textContent=ids.length>1?`Checked ${plural(ids.length,'document')}`:'Document check';
   $('#checkList').innerHTML=docs.map(docCheck).join('')+(ids.length>6?`<p class="small" style="margin:10px 0 0"><a href="#documents" style="color:var(--acc2)">See all ${ids.length} on Documents</a></p>`:'')}
 function render(){ISS=computeIssues(S.docs);R=reconcile(S.docs,S.tol,issuesOf).sort((a,b)=>rank(a)-rank(b)||String(a.label).localeCompare(String(b.label)));renderSum();renderCheck();renderBoard();renderExc();renderDocs();renderAudit();renderBilling();renderPrefs();save()}
-function show(){const h0=location.hash.slice(1),h=h0==='connect'?'integrations':h0;view=TITLES[h]?h:'home';$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));
+function show(){const h0=location.hash.slice(1),h=h0==='connect'?'integrations':h0;view=TITLES[h]&&!(STORE&&h==='billing')?h:'home';$$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));
   $$('.ni,.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   $('#title').textContent=TITLES[view];document.body.classList.remove('drawer');closeMenu();window.scrollTo(0,0);if(view==='integrations')try{renderConnect()}catch(e){}}
 
@@ -971,6 +973,8 @@ $('#verifyBtn').addEventListener('click',verify);
    In Claude, services are the viewer's own claude.ai connectors (the mcp capability).
    On the TrancheSync website, web-runtime.js offers the same calls through the site's own sign-ins (window.TS_WEB). */
 const WEB=window.TS_WEB||null;
+/* In the App Store and Google Play apps nothing is sold, and nothing points to buying elsewhere: the store rules ask for that. */
+const STORE=!!(WEB&&WEB.store);if(STORE)document.documentElement.classList.add('store');
 const GROUPS=[['acct','Accounting software','Pull purchase orders, bills, invoices and payments straight into matching.'],
  ['docs','Documents and files','Bring in Google Docs, Sheets, Slides and Drive files, or Excel on OneDrive and SharePoint, and send reports back.'],
  ['mail','Email','Find invoices, remittance advice and payment notices in your inbox and check them for fraud signs.']];

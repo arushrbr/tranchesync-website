@@ -24,7 +24,7 @@ p,li{color:#c9cad3}a{color:#38bdf8}.mute{color:#9a9caa;font-size:14px}
 
 <h2>What TrancheSync keeps</h2>
 <ul>
-<li><b>Your account:</b> your email address, and your name if you sign in with Google, Microsoft, Intuit or Xero.</li>
+<li><b>Your account:</b> your email address, and your name if you sign in with Apple, Google, Microsoft, Intuit or Xero. With Sign in with Apple you can hide your email: Apple then gives TrancheSync a private relay address instead.</li>
 <li><b>Your free document check:</b> a record that your email has used its one free check. It is stored as a keyed hash, not as your address, and it is kept after you delete your account so the free check cannot be used twice.</li>
 <li><b>Your workspace:</b> the documents you add, what was read from them, problems found, your decisions and the audit trail. Before you sign in, these stay in your browser only.</li>
 <li><b>Links to your services:</b> the access tokens each service gives when you link it. They are stored encrypted and are used only when you press a button to import, search or save.</li>
@@ -47,6 +47,14 @@ p,li{color:#c9cad3}a{color:#38bdf8}.mute{color:#9a9caa;font-size:14px}
 <li>Delete your account and everything saved with it from the account menu (Delete my account and data).</li>
 <li>When you sign out, you can also remove your documents from that browser.</li>
 </ul>
+<h2 id="delete">Deleting your account</h2>
+<p>You can delete your account at any time, on the website or in the TrancheSync app for iPhone, iPad or Android:</p>
+<ol>
+<li>Sign in, then open the account menu: your name at the bottom left. On a phone, tap the menu button at the top left first.</li>
+<li>Choose <b>Delete my account and data</b> and confirm.</li>
+</ol>
+<p>This deletes at once your account, your saved workspace and documents, and the links to your services, whose access is revoked. If you signed in with Apple, TrancheSync also ends its Sign in with Apple link. The only thing kept is the keyed hash that records that your email used its free document check, so the free check cannot be used twice. It cannot be turned back into your address. Copies in the server's backups, if your host keeps any, are overwritten in the normal backup cycle. [Add how long your host keeps backups.]</p>
+<p>Cannot sign in? Email [your support address] from the email on the account and we will delete it for you.</p>
 
 <h2>Security</h2>
 <p>Connections use HTTPS. Linked-service tokens are encrypted at rest, and each account can reach only its own workspace. Signing out ends that session on the server. The site loads its code and fonts from itself, so a visit sends nothing to other sites until you choose to link a service or use AI.</p>

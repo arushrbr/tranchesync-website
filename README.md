@@ -8,6 +8,7 @@ It is the same app page that runs inside Claude, plus a small server that provid
 - **One free document per email.** Checking your own document needs an account with a confirmed email, and the server allows one free check per email. See [The free document and plans](#the-free-document-and-plans).
 - **Integrations.** Each person links their own Google Drive, Docs, Sheets, Slides, Gmail, Microsoft 365 (OneDrive, SharePoint, Outlook), QuickBooks Online and Xero.
 - **An installable app.** It has an icon, opens in its own window and works offline.
+- **Apps for the App Store and Google Play.** They are in `apps/`, and GitHub builds them. See [apps/README.md](apps/README.md).
 
 NetSuite, BILL and the QuickBooks bank feed work only when TrancheSync is opened inside Claude, through Claude's connectors. On the website those cards say "In Claude only".
 
@@ -126,6 +127,8 @@ On your own computer, with no email service set up, the code is printed in the s
 
 Codes last 10 minutes and allow 5 tries. Each email can ask for 5 codes an hour, and each network address for 20.
 
+**Apple** (sign-in only). Needed for the iPhone app: see [apps/README.md](apps/README.md#1-sign-in-with-apple-needed-for-the-app-store). Its redirect address is `<BASE_URL>/auth/apple/callback`.
+
 **Google** (sign-in, Drive, Docs, Sheets, Slides, Gmail). Sign-in alone asks only for name and email, which needs no review by Google, and Google confirms the email. That makes it the quickest way to open sign-up before you have a domain for email codes.
 1. In Google Cloud Console, create a project and turn on these APIs: Drive, Docs, Sheets, Slides and Gmail.
 2. Set up the OAuth consent screen, then create an OAuth client of type *Web application*.
@@ -161,15 +164,14 @@ The website imports bills, purchase orders, bill payments and sales invoices. In
 
 The app opens in its own window and starts offline. Signing in, AI and integrations need a connection.
 
-### App stores (optional)
+### App Store and Google Play
 
-[PWABuilder](https://www.pwabuilder.com) turns the live site into store packages:
+The iPhone and iPad app and the Android app are in `apps/`, built by the **Phone apps** workflow. [apps/README.md](apps/README.md) walks through each store.
 
-- **Google Play:** a Trusted Web Activity. Put the `assetlinks.json` it gives you at `public/.well-known/assetlinks.json` and the server publishes it. Without that file Android shows a browser bar inside the app.
-- **Microsoft Store**
-- **iOS:** PWABuilder's iOS package is experimental. Apple also reviews apps that mostly wrap a website strictly, so expect to add native touches for the App Store.
-
-Each store needs its own developer account. Google and Microsoft charge a one-time fee; Apple charges yearly.
+Server settings they use:
+- **Sign in with Apple:** `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`. Apple requires it in the iPhone app whenever Google or another sign-in is offered there.
+- **Android:** `ANDROID_CERT_SHA256`, the app's signing key fingerprints, so Android opens the site without a browser bar. `ANDROID_PACKAGE` defaults to `com.tranchesync.app`.
+- **Inside the apps,** plans and prices are hidden, as the store rules ask.
 
 ## Security
 
@@ -229,6 +231,8 @@ People's invoices, bank details and emails pass through this site, so it is buil
 | `public/vendor/` | The PDF, Excel and Word readers and the fonts, served by the site (versions and licenses in `LICENSES.txt`) |
 | `render.yaml` | One-click setup for Render |
 | `.github/workflows/site.yml` | Tests the server and publishes the GitHub Pages site on every push |
+| `apps/` | The App Store and Google Play apps, with their icons and store screenshots |
+| `.github/workflows/apps.yml` | Builds the phone apps, and sends the iPhone app to TestFlight once its keys are set |
 | `.devcontainer/devcontainer.json` | Runs the full server in GitHub Codespaces |
 
 To update the app page, replace `src/index.html` with the newer version and run `npm run build`.

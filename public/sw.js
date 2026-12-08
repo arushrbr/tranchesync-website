@@ -1,5 +1,5 @@
 // TrancheSync service worker: opens offline, keeps the reading libraries (served from this site), never stores account data.
-const V = 'tranchesync-7cc1a7d5e4';
+const V = 'tranchesync-a36eb16522';
 // paths are relative, so the same worker serves the site at the root or under a folder (GitHub Pages)
 const HOME = new URL('./', self.registration.scope).href, BASE = new URL(HOME).pathname;
 const SHELL = [HOME, 'web-runtime.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];

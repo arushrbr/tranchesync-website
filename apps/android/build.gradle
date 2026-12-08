@@ -1,0 +1,4 @@
+// The TrancheSync app for Google Play: the live site in a Trusted Web Activity (Chrome, full screen).
+plugins {
+    id 'com.android.application' version '8.9.1' apply false
+}

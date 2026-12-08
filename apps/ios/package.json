@@ -1,0 +1,18 @@
+{
+  "name": "tranchesync-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "The TrancheSync app for iPhone and iPad: the live TrancheSync site in a native shell (Capacitor).",
+  "scripts": {
+    "sync": "node ../tools/set-site.mjs && cap sync ios",
+    "open": "cap open ios"
+  },
+  "engines": { "node": ">=24" },
+  "dependencies": {
+    "@capacitor/core": "9.1.1",
+    "@capacitor/ios": "9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.1"
+  }
+}

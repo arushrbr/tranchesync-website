@@ -28,5 +28,16 @@ services:
         sync: false
       - key: EMAIL_FROM
         sync: false
+      # Sign in with Apple and the Android app (see apps/README.md)
+      - key: APPLE_SERVICES_ID
+        sync: false
+      - key: APPLE_TEAM_ID
+        sync: false
+      - key: APPLE_KEY_ID
+        sync: false
+      - key: APPLE_PRIVATE_KEY
+        sync: false
+      - key: ANDROID_CERT_SHA256
+        sync: false
       - key: QUICKBOOKS_ENV
         value: sandbox

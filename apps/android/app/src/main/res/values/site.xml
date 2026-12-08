@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by apps/tools/set-site.mjs from apps/site.json. Change site.json, not this file. -->
+<resources>
+    <string name="appName">TrancheSync</string>
+    <string name="launchUrl">https://tranchesync-ai.onrender.com/?app=android#home</string>
+    <string name="hostName">tranchesync-ai.onrender.com</string>
+    <string name="assetStatements">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://tranchesync-ai.onrender.com\"}}]</string>
+</resources>
