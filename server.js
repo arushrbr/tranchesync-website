@@ -34,9 +34,11 @@ const ext = u => (OVR ? OVR + '/' + u.replace(/^https:\/\//, '') : u);
 await fs.mkdir(path.join(DATA_DIR, 'db'), { recursive: true });
 let SECRET = env.SESSION_SECRET || '';
 if (!SECRET) {
-  if (PROD) { console.error('Set SESSION_SECRET to a long random value (at least 32 characters).'); process.exit(1); }
-  const f = path.join(DATA_DIR, '.dev-secret');
+  // No SESSION_SECRET: make one and keep it in DATA_DIR, so a first deploy still starts.
+  // It lasts only as long as DATA_DIR does: on a host without a persistent disk, a restart signs everyone out.
+  const f = path.join(DATA_DIR, PROD ? '.session-secret' : '.dev-secret');
   try { SECRET = await fs.readFile(f, 'utf8'); } catch { SECRET = crypto.randomBytes(32).toString('hex'); await fs.writeFile(f, SECRET, { mode: 0o600 }); }
+  if (PROD) console.warn(`SESSION_SECRET is not set, so the server is using one it saved in ${f}. Set SESSION_SECRET on your host to keep sign-ins and linked services working across restarts.`);
 }
 if (SECRET.length < 32) { console.error('SESSION_SECRET must be at least 32 characters.'); process.exit(1); }
 const anthropic = env.ANTHROPIC_API_KEY ? new Anthropic() : null;

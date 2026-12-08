@@ -40,6 +40,12 @@ Two ways, both inside GitHub:
 - Add a disk mounted at `/var/data`.
 - Set `NODE_ENV=production`, `DATA_DIR=/var/data` and `SESSION_SECRET`, plus your key.
 
+If Render builds from the `Dockerfile` instead, it needs no build or start command. Add `ANTHROPIC_API_KEY` and `SESSION_SECRET` in the service's Environment tab.
+
+**Render's free plan** works for trying it, with two limits:
+- It sleeps when idle, so the first visit after a quiet spell takes about a minute.
+- It has no disk, so accounts, saved workspaces and linked services are wiped whenever the service restarts or wakes. Documents kept in the browser before sign-in are not affected. For lasting accounts, use a paid plan with a disk.
+
 The `Dockerfile` also works on any host that runs containers.
 
 ## Run it on your computer
@@ -67,7 +73,7 @@ There is also a `Dockerfile`; mount a volume at `/data`.
 2. Set these environment variables on the host:
    - `NODE_ENV=production`
    - `BASE_URL=https://your-domain`
-   - `SESSION_SECRET`: make one with `openssl rand -hex 32`
+   - `SESSION_SECRET`: make one with `openssl rand -hex 32`. If it is missing, the server makes one and saves it in `DATA_DIR`, which only lasts if `DATA_DIR` is on a persistent disk.
    - `ANTHROPIC_API_KEY`
    - the sign-ins you set up
    - `DATA_DIR`: a folder on the persistent disk
