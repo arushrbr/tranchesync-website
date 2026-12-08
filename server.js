@@ -17,7 +17,8 @@ const env = process.env;
 const PROD = env.NODE_ENV === 'production';
 const PORT = +env.PORT || 3000;
 // on Render, the service's own address is used until you set BASE_URL (for example to your own domain)
-const BASE_URL = (env.BASE_URL || env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const CODESPACE_URL = env.CODESPACE_NAME && env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN ? `https://${env.CODESPACE_NAME}-${PORT}.${env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}` : '';
+const BASE_URL = (env.BASE_URL || env.RENDER_EXTERNAL_URL || CODESPACE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const HTTPS = BASE_URL.startsWith('https://');
 const DATA_DIR = path.resolve(ROOT, env.DATA_DIR || 'data');
 const MODEL = env.MODEL || 'claude-opus-5-5';
@@ -341,7 +342,7 @@ const hasScopes = (L, server) => SERVER_PROV[server] === 'quickbooks' ? !!L.real
 /* ---------- app ---------- */
 const app = express();
 app.disable('x-powered-by');
-if (env.TRUST_PROXY || PROD) app.set('trust proxy', +env.TRUST_PROXY || 1);
+if (env.TRUST_PROXY || PROD || CODESPACE_URL) app.set('trust proxy', +env.TRUST_PROXY || 1);
 app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'", 'Permissions-Policy': 'camera=(), microphone=(), geolocation=()' });
   if (HTTPS) res.set('Strict-Transport-Security', 'max-age=31536000');
@@ -551,7 +552,7 @@ app.use(express.static(PUB, {
   setHeaders(res, f) { res.set('Cache-Control', /index\.html$|sw\.js$|web-runtime\.js$|manifest\.webmanifest$/.test(f) ? 'no-cache' : 'public, max-age=86400'); },
 }));
 app.use('/api', (req, res) => sendErr(res, 404, 'not_found', 'Not found.'));
-app.use((req, res) => res.status(404).sendFile(path.join(PUB, 'index.html')));
+app.use((req, res) => (req.method === 'GET' && req.accepts('html') ? res.redirect('/') : res.status(404).end()));
 app.use((err, req, res, next) => {
   if (res.headersSent) return next(err);
   if (err && err.type === 'entity.too.large') return sendErr(res, 413, req.path.startsWith('/api/db') ? 'quota_exceeded' : 'response_too_large', 'That is too large to send.');

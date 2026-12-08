@@ -5,6 +5,8 @@
    person's own Google, Microsoft, QuickBooks and Xero links for integrations. */
 (function () {
   'use strict';
+  // TS_STATIC: the browser-only copy published on GitHub Pages, with no server behind it
+  const STATIC = !!window.TS_STATIC;
   const err = (code, message, extra) => Object.assign(new Error(message || code), { code }, extra || {});
   async function J(url, opt) {
     opt = opt || {};
@@ -21,6 +23,7 @@
   }
   let CFG = { offline: true, services: {}, signInWith: [] }, ME = { user: null };
   const ready = (async () => {
+    if (STATIC) { CFG = { static: true, services: {}, signInWith: [] }; return; }
     try { const [c, m] = await Promise.all([J('/api/config'), J('/api/me')]); CFG = c; ME = m; } catch (e) {}
   })();
 
@@ -138,7 +141,7 @@
         case 'sample': return CFG.ai && (ME.user || !CFG.aiNeedsSignIn) ? SAMPLE : null;
         case 'db': return ME.user ? DB : null;
         case 'user': return USER;
-        case 'mcp': return CFG.offline ? null : MCP;
+        case 'mcp': return CFG.offline || CFG.static ? null : MCP;
         case 'downloads': return DL;
         case 'desktop': return DESK;
         default: return null;
@@ -160,6 +163,9 @@
       box.innerHTML = `<div class="small mute" style="padding:2px 10px">Signed in${u.via ? ' with ' + esc(u.via) : ''} as <b style="color:var(--ink)">${esc(u.email || u.name)}</b></div>
         <button type="button" data-ts="signout"><svg class="i"><use href="#i-rail"/></svg>Sign out</button>
         <button type="button" data-ts="delete" class="small" style="color:var(--red)">Delete my account and data</button>`;
+    } else if (CFG.static) {
+      const nm = btn.querySelector('span[style*="flex:1"]'); if (nm) nm.textContent = 'This device';
+      box.innerHTML = '<div class="small mute" style="padding:2px 10px">This free version runs in your browser: rule checks, matching and Excel export. Your documents stay on this device. Sign-in, AI checks and integrations come with the full TrancheSync server.</div>';
     } else if (!CFG.offline) {
       const nm = btn.querySelector('span[style*="flex:1"]'); if (nm) nm.textContent = 'Not signed in';
       const why = CFG.ai && CFG.aiNeedsSignIn ? 'Sign in to save your work, use AI checks and link your services.' : 'Sign in to save your work and link your services.';
@@ -169,7 +175,7 @@
       box.querySelectorAll('[data-ts-signin]').forEach(a => a.addEventListener('click', () => { a.href = a.href.replace(/back=[^&]*/, 'back=' + encodeURIComponent(here())); }));
     } else box.innerHTML = '<div class="small mute" style="padding:2px 10px">You are offline. Your work is kept in this browser.</div>';
     if (!standalone() && canAsk()) box.insertAdjacentHTML('beforeend', '<button type="button" data-ts="install"><svg class="i"><use href="#i-app"/></svg>Install the app</button>');
-    box.insertAdjacentHTML('beforeend', '<a href="/privacy.html" class="small" style="min-height:30px;color:var(--mute)">Privacy</a>');
+    box.insertAdjacentHTML('beforeend', '<a href="privacy.html" class="small" style="min-height:30px;color:var(--mute)">Privacy</a>');
   }
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-ts]'); if (!b) return;
@@ -200,5 +206,5 @@
   }
   document.addEventListener('DOMContentLoaded', () => { ready.then(() => { menu(); notice(); }); });
 
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
 })();

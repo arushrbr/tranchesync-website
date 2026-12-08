@@ -1,0 +1,53 @@
+# On every push to main: install, build and start the full server to check it runs,
+# then publish the browser-only version of the site to GitHub Pages.
+# One-time setup: Settings > Pages > Build and deployment > Source: GitHub Actions.
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Start the server and check that it answers
+        run: |
+          PORT=3000 node server.js > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/healthz && break; sleep 1; done
+          curl -fsS http://localhost:3000/ -o page.html && grep -q '<title>TrancheSync</title>' page.html
+          curl -fsS http://localhost:3000/api/config
+          curl -fsS http://localhost:3000/manifest.webmanifest > /dev/null
+          cat server.log
+      - name: Build the browser-only site
+        run: node scripts/build.js --static _site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,15 @@
+{
+  "name": "TrancheSync",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm ci && npm run build",
+  "postAttachCommand": "npm start",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "TrancheSync", "onAutoForward": "openBrowser" }
+  },
+  "secrets": {
+    "ANTHROPIC_API_KEY": {
+      "description": "Your Claude API key, for the AI checks. Create one in the Claude Console under Settings, then API keys."
+    }
+  }
+}

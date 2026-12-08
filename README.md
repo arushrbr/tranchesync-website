@@ -10,6 +10,21 @@ It is the same app page that runs inside Claude, plus a small server that provid
 
 NetSuite, BILL and the QuickBooks bank feed work only when TrancheSync is opened inside Claude, through Claude's connectors. On the website those cards say "In Claude only".
 
+## Run it on GitHub
+
+Two ways, both inside GitHub:
+
+**1. A free public website on GitHub Pages** (rule checks, matching, Excel export and the installable app; no sign-in, AI or integrations).
+- One-time setup: in this repository go to Settings, then Pages, and under Build and deployment set Source to **GitHub Actions**. Then open the Actions tab and re-run *Test and publish*.
+- Every push to `main` then tests the server and publishes the site at `https://<your-github-name>.github.io/tranchesync-website/`.
+- Pages from a private repository needs a paid GitHub plan (Pro, Team or Enterprise). On a free plan, make the repository public first. The code holds no keys, so that is safe.
+- For your own domain: Settings, then Pages, then Custom domain, and add the DNS records GitHub shows at your domain registrar.
+
+**2. The full server in GitHub Codespaces** (everything, including AI).
+- Add your Claude API key as a Codespaces secret named `ANTHROPIC_API_KEY`: GitHub Settings, then Codespaces, then Secrets.
+- Code, then Codespaces, then Create codespace on main. It installs, builds and starts the server, then opens the site.
+- A codespace stops when idle, so this suits testing and demos. For an always-on site with sign-in and AI, use a host (below).
+
 ## Put it online (about 15 minutes)
 
 1. **GitHub.** Make a new private repository called `tranchesync-website` at https://github.com/new, then upload this folder's files to it (Add file, then Upload files). Leave out `node_modules` and `data`.
@@ -133,9 +148,11 @@ Each store needs its own developer account. Google and Microsoft charge a one-ti
 | `public/web-runtime.js` | Lets the app page use the server: AI, storage, integrations, install, account menu |
 | `src/index.html` | The app page, the same file published in Claude |
 | `src/sw.js` | Offline support. `npm run build` writes it to `public/sw.js` with a version stamp |
-| `scripts/build.js` | Builds `public/index.html` from `src/index.html` for the website |
+| `scripts/build.js` | Builds `public/index.html` from `src/index.html`; `--static <folder>` also builds the browser-only copy |
 | `public/manifest.webmanifest`, `public/icons/` | App name, colors and icons |
 | `public/privacy.html` | Privacy policy template |
 | `render.yaml` | One-click setup for Render |
+| `.github/workflows/site.yml` | Tests the server and publishes the GitHub Pages site on every push |
+| `.devcontainer/devcontainer.json` | Runs the full server in GitHub Codespaces |
 
 To update the app page, replace `src/index.html` with the newer version and run `npm run build`.
