@@ -71,10 +71,13 @@ console.log(`Built public/index.html and public/sw.js (version ${stamp(html)}).`
 const at = process.argv.indexOf('--static');
 if (at > 0) {
   const out = path.resolve(ROOT, process.argv[at + 1] || '_site');
+  // where visitors sign up for their free document: FULL_SITE_URL, for example https://tranchesync.onrender.com
+  const full = /^https:\/\/[a-z0-9.-]+(:\d+)?(\/[^"'<>\s]*)?$/i.test(process.env.FULL_SITE_URL || '') ? process.env.FULL_SITE_URL : '';
+  if (process.env.FULL_SITE_URL && !full) console.warn('FULL_SITE_URL is not an https:// address, so the browser-only copy will not link to it.');
   fs.rmSync(out, { recursive: true, force: true });
   fs.cpSync(path.join(ROOT, 'public'), out, { recursive: true, filter: f => !/[\\/]\.well-known$/.test(f) });
   const page = withCsp(read('public/index.html').replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n<meta name="referrer"[^>]*>\n/, '')
-    .replace('<script src="web-runtime.js"></script>', '<script>window.TS_STATIC=true</script>\n<script src="web-runtime.js"></script>'));
+    .replace('<script src="web-runtime.js"></script>', `<script>window.TS_STATIC=true${full ? ';window.TS_FULL_SITE=' + JSON.stringify(full) : ''}</script>\n<script src="web-runtime.js"></script>`));
   fs.writeFileSync(path.join(out, 'index.html'), page);
   fs.writeFileSync(path.join(out, 'sw.js'), read('src/sw.js').replace('__VERSION__', 's' + stamp(page)));
   fs.writeFileSync(path.join(out, '.nojekyll'), '');

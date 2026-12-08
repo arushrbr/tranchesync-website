@@ -37,6 +37,9 @@ jobs:
           curl -fsS http://localhost:3000/manifest.webmanifest > /dev/null
           cat server.log
       - name: Build the browser-only site
+        # Set FULL_SITE_URL under Settings, Secrets and variables, Actions, Variables to send visitors to your full site to sign up
+        env:
+          FULL_SITE_URL: ${{ vars.FULL_SITE_URL }}
         run: node scripts/build.js --static _site
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -24,11 +24,16 @@ const DATA_DIR = path.resolve(ROOT, env.DATA_DIR || 'data');
 const MODEL = env.MODEL || 'claude-opus-5-5';
 const QUICK_MODEL = env.QUICK_MODEL || 'claude-haiku-5-5';
 const AI_LIMIT_PER_HOUR = +env.AI_LIMIT_PER_HOUR || 60;
-const AI_LIMIT_ANON_PER_HOUR = +env.AI_LIMIT_ANON_PER_HOUR || 10;
 const AI_LIMIT_PER_DAY = +env.AI_LIMIT_PER_DAY || 300;
 // a ceiling for the whole site, so nobody can run up your Claude API bill, however many accounts they make
 const AI_SITE_LIMIT_PER_DAY = +env.AI_SITE_LIMIT_PER_DAY || 2000;
 const DB_QUOTA = (+env.DB_QUOTA_MB || 100) * 1024 * 1024;
+// Email sign-up: a 6-digit code sent through Resend (https://resend.com). In development, with no email
+// service set up, the code is printed in the server log instead.
+const RESEND_KEY = env.RESEND_API_KEY || '', EMAIL_FROM = env.EMAIL_FROM || '';
+const EMAIL_ON = !!(RESEND_KEY && EMAIL_FROM) || !PROD;
+// Without payments, plans are given by the site owner: PLAN_EMAILS=ana@example.com:business,lee@example.com:pro
+const PLAN_IDS = ['personal', 'business', 'pro'];
 const QB_API = env.QUICKBOOKS_ENV === 'production' ? 'https://quickbooks.api.intuit.com' : 'https://sandbox-quickbooks.api.intuit.com';
 // Test runs only: send every provider and API call to a local stand-in instead of the real services.
 const OVR = !PROD && env.TEST_PROVIDER_BASE ? env.TEST_PROVIDER_BASE.replace(/\/$/, '') : null;
@@ -117,6 +122,29 @@ function signIn(req, res, uid) {
   u.sess[sessKey(sid)] = exp; saveStore();
   setCookie(res, SID, pack({ uid, sid, exp }), 30 * 86400);
 }
+/* emails: one free document check per email address, counted on the server */
+const EMAIL_RE = /^[^\s@<>()\[\],;:"\\]{1,64}@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+const cleanEmail = v => { const e = String(v || '').trim().toLowerCase(); return e.length <= 254 && EMAIL_RE.test(e) ? e : null; };
+// the same inbox under another spelling (dots in Gmail, +tags anywhere) counts as the same email
+function inboxOf(e) { let [l, d] = e.split('@'); l = l.split('+')[0]; if (d === 'googlemail.com') d = 'gmail.com'; if (d === 'gmail.com') l = l.replace(/\./g, ''); return l + '@' + d; }
+// kept as a keyed hash, so the list of used free checks holds no readable addresses and outlasts account deletion
+const trialKey = e => crypto.createHmac('sha256', SECRET).update('trial|' + inboxOf(e)).digest('base64url');
+const GRANTS = Object.fromEntries(String(env.PLAN_EMAILS || '').split(',').map(x => x.trim().split(':')).filter(([e, p]) => cleanEmail(e) && PLAN_IDS.includes(String(p || '').trim())).map(([e, p]) => [inboxOf(cleanEmail(e)), p.trim()]));
+const verifiedEmail = u => (u && u.emailVerified && cleanEmail(u.email)) || null;
+const planOf = u => { const e = verifiedEmail(u); return (e && GRANTS[inboxOf(e)]) || null; };
+const freeUsed = u => { const e = verifiedEmail(u); return !!(e && store.trials && store.trials[trialKey(e)]); };
+const FREE_AI_CALLS = 8, FREE_WINDOW = 2 * 3600e3;
+const freeTicket = u => !!(u && u.trial && Date.now() - u.trial.at < FREE_WINDOW && u.trial.ai < FREE_AI_CALLS);
+async function sendCode(email, code) {
+  if (!RESEND_KEY || !EMAIL_FROM) { console.log(`[development] Sign-in code for ${email}: ${code}`); return; }
+  const r = await fetch(ext('https://api.resend.com/emails'), {
+    method: 'POST', headers: { Authorization: `Bearer ${RESEND_KEY}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000),
+    body: JSON.stringify({ from: EMAIL_FROM, to: [email], subject: `Your TrancheSync code: ${code}`, text: `Your TrancheSync code is ${code}\n\nEnter it on the TrancheSync page within 10 minutes.\n\nIf you did not ask for this code, you can ignore this email. Nobody can sign in without it.` }),
+  });
+  if (!r.ok) { const t = await r.text().catch(() => ''); throw E('upstream_error', 'email service answered ' + r.status + ' ' + t.slice(0, 200)); }
+}
+const codes = new Map();   // email -> { h: hash of the code, exp, tries }
+setInterval(() => { const now = Date.now(); for (const [k, c] of codes) if (c.exp < now) codes.delete(k); }, 600000).unref();
 function signOut(req, res) {
   const s = session(req); if (s) { delete store.users[s.uid].sess[sessKey(s.sid)]; saveStore(); }
   setCookie(res, SID, '', 0);
@@ -393,12 +421,12 @@ app.use('/api', (req, res, next) => {
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 app.get('/api/config', (req, res) => {
   const signInWith = Object.keys(PROV).filter(on).map(id => ({ id, label: PROV[id].label }));
-  res.json({ ai: !!anthropic, aiNeedsSignIn: !!anthropic && (env.AI_REQUIRES_SIGNIN ? env.AI_REQUIRES_SIGNIN !== 'false' : signInWith.length > 0), signInWith, services: Object.fromEntries(Object.keys(SERVER_PROV).map(s => [s, on(SERVER_PROV[s])])) });
+  res.json({ ai: !!anthropic, aiNeedsSignIn: true, emailSignIn: EMAIL_ON, contact: cleanEmail(env.CONTACT_EMAIL) || '', signInWith, services: Object.fromEntries(Object.keys(SERVER_PROV).map(s => [s, on(SERVER_PROV[s])])) });
 });
 app.get('/api/me', (req, res) => {
   const uid = uidOf(req); if (!uid) return res.json({ user: null });
   const u = store.users[uid];
-  res.json({ user: { id: uid, name: u.name || '', email: u.email || '', via: u.via || '' }, linked: Object.keys(u.links || {}).map(p => PROV[p] && PROV[p].label).filter(Boolean) });
+  res.json({ user: { id: uid, name: u.name || '', email: u.email || '', emailVerified: !!verifiedEmail(u), via: u.via || '' }, plan: planOf(u), free: { used: freeUsed(u) }, linked: Object.keys(u.links || {}).map(p => PROV[p] && PROV[p].label).filter(Boolean) });
 });
 
 /* AI: the page sends a prompt and optional images and gets one JSON answer back */
@@ -417,9 +445,11 @@ function firstJson(t) {
 const IMG = /^image\/(png|jpeg|gif|webp)$/;
 app.post('/api/ai', express.json({ limit: '30mb' }), async (req, res) => {
   if (!anthropic) return sendErr(res, 403, 'not_granted', 'AI is not set up on this site.');
-  const uid = uidOf(req), cfg = { needs: env.AI_REQUIRES_SIGNIN ? env.AI_REQUIRES_SIGNIN !== 'false' : Object.keys(PROV).some(on) };
-  if (cfg.needs && !uid) return sendErr(res, 401, 'signin_required', 'Sign in to use AI.');
-  const wait = limited('ai:' + (uid || req.ip), uid ? AI_LIMIT_PER_HOUR : AI_LIMIT_ANON_PER_HOUR, 3600e3) || (uid && limited('aiday:' + uid, AI_LIMIT_PER_DAY, 864e5));
+  const uid = uidOf(req); if (!uid) return sendErr(res, 401, 'signin_required', 'Sign up with your email to use AI.');
+  // without a plan, AI is only for the person's one free document (a few calls, for two hours after they add it)
+  const u = store.users[uid];
+  if (!planOf(u)) { if (!freeTicket(u)) return sendErr(res, 402, 'trial_used', 'Your free document check is used. AI checks come with a plan.'); u.trial.ai++; saveStore(); }
+  const wait = limited('ai:' + uid, AI_LIMIT_PER_HOUR, 3600e3) || limited('aiday:' + uid, AI_LIMIT_PER_DAY, 864e5);
   if (wait) return sendErr(res, 429, 'rate_limited', 'AI is busy for your account. Try again later.', { retryAfterMs: wait * 1000 });
   const siteWait = limited('ai-site', AI_SITE_LIMIT_PER_DAY, 864e5);
   if (siteWait) { if (!limited('ai-site-warned', 1, 864e5)) console.warn(`AI: the site reached its daily limit of ${AI_SITE_LIMIT_PER_DAY} checks (AI_SITE_LIMIT_PER_DAY).`); return sendErr(res, 429, 'rate_limited', 'AI has reached its limit for today. Rule checks still work.', { retryAfterMs: siteWait * 1000 }); }
@@ -477,6 +507,51 @@ app.put('/api/db', express.json({ limit: '2mb' }), dbRoute(async (req, res, uid,
   await fs.mkdir(path.dirname(f), { recursive: true }); await writeAtomic(f, text); used.set(uid, now - old + text.length); res.json({ ok: true });
 }));
 app.delete('/api/db', dbRoute(async (req, res, uid, f) => { let old = 0; try { old = (await fs.stat(f)).size; await fs.unlink(f); } catch {} if (used.has(uid)) used.set(uid, used.get(uid) - old); res.json({ ok: true }); }));
+
+/* email sign-up and sign-in with a one-time code */
+app.post('/api/email/start', express.json(), async (req, res) => {
+  if (!EMAIL_ON) return sendErr(res, 403, 'not_set_up', 'Email sign-up is not set up on this site.');
+  const email = cleanEmail(req.body && req.body.email); if (!email) return sendErr(res, 400, 'bad_request', 'Enter a valid email address.');
+  if (limited('mail-ip:' + req.ip, 20, 3600e3) || limited('mail:' + email, 5, 3600e3)) return sendErr(res, 429, 'rate_limited', 'Too many codes asked for. Try again in an hour.');
+  const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+  codes.set(email, { h: crypto.createHash('sha256').update(code).digest('hex'), exp: Date.now() + 600e3, tries: 0 });
+  try { await sendCode(email, code); } catch (e) { codes.delete(email); console.error('sign-in email failed:', e.message); return sendErr(res, 502, 'upstream_error', 'The code could not be sent. Try again in a moment.'); }
+  res.json({ ok: true });
+});
+app.post('/api/email/verify', express.json(), (req, res) => {
+  const email = cleanEmail(req.body && req.body.email), code = String((req.body && req.body.code) || '').replace(/\D/g, '');
+  if (!email || code.length !== 6) return sendErr(res, 400, 'bad_request', 'Enter the 6-digit code from the email.');
+  if (limited('verify-ip:' + req.ip, 30, 3600e3)) return sendErr(res, 429, 'rate_limited', 'Too many tries. Try again in an hour.');
+  const c = codes.get(email);
+  if (!c || c.exp < Date.now() || c.tries >= 5) { codes.delete(email); return sendErr(res, 400, 'code_expired', 'That code has expired. Ask for a new one.'); }
+  c.tries++;
+  const want = Buffer.from(c.h, 'hex'), got = crypto.createHash('sha256').update(code).digest();
+  if (!crypto.timingSafeEqual(want, got)) return sendErr(res, 400, 'wrong_code', c.tries >= 5 ? 'That code is not right, and it can no longer be used. Ask for a new one.' : 'That code is not right. Check the email and try again.');
+  codes.delete(email);
+  const ident = 'email:' + email;
+  let uid = uidOf(req);
+  if (uid) {
+    // already signed in (with Microsoft, say): this confirms the email for that account
+    const u = store.users[uid]; u.email = email; u.emailVerified = true; if (!store.ids[ident]) store.ids[ident] = uid;
+  } else {
+    uid = store.ids[ident] && store.users[store.ids[ident]] ? store.ids[ident] : null;
+    if (!uid) { uid = crypto.randomBytes(12).toString('hex'); store.users[uid] = { created: new Date().toISOString(), links: {}, via: 'Email', email, emailVerified: true, name: '' }; store.ids[ident] = uid; }
+    const u = store.users[uid]; if (!verifiedEmail(u)) { u.email = email; u.emailVerified = true; }
+  }
+  signIn(req, res, uid);
+  res.json({ ok: true });
+});
+// The page calls this once the person's first document has been read. Only one per email, ever.
+app.post('/api/trial/claim', (req, res) => {
+  const uid = uidOf(req); if (!uid) return sendErr(res, 401, 'signin_required', 'Sign up with your email first.');
+  const u = store.users[uid], email = verifiedEmail(u);
+  if (!email) return sendErr(res, 403, 'email_unverified', 'Confirm your email first.');
+  if (planOf(u)) return res.json({ ok: true, plan: planOf(u) });
+  const k = trialKey(email); store.trials = store.trials || {};
+  if (store.trials[k]) return sendErr(res, 409, 'trial_used', 'The free document check for this email is already used.');
+  store.trials[k] = { at: new Date().toISOString() }; u.trial = { at: Date.now(), ai: 0 }; saveStore();
+  res.json({ ok: true });
+});
 
 /* linked services, offered to the page the same way Claude offers connectors */
 app.get('/api/mcp/servers', (req, res) => {
@@ -570,6 +645,8 @@ app.get('/auth/:p/callback', async (req, res) => {
     }
     const u = store.users[uid];
     if (u.via === P.label || !u.name) { u.name = u.name || str(c.name || c.given_name || c.email || c.preferred_username, 80); u.email = u.email || str(c.email || c.preferred_username, 120); }
+    // only an email the provider says it has confirmed counts for the free check; otherwise the page asks for a code
+    if (u.via === P.label && !verifiedEmail(u) && (c.email_verified === true || c.email_verified === 'true') && cleanEmail(c.email)) { u.email = cleanEmail(c.email); u.emailVerified = true; }
     if (st.service) {
       const old = linkOf(uid, name) || {}, asked = [...P.idScopes, ...P.services[st.service]];
       const L = { ...old, access: t.access_token, refresh: t.refresh_token || old.refresh, exp: Date.now() + (+t.expires_in || 3600) * 1000, scopes: t.scope ? String(t.scope).split(/[\s,]+/) : [...new Set([...(old.scopes || []), ...asked])], bad: false };

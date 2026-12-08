@@ -1,5 +1,5 @@
 # One-click setup for Render (render.com). In Render: New, then Blueprint, then pick this repository.
-# Render asks for ANTHROPIC_API_KEY and makes SESSION_SECRET for you.
+# Render asks for ANTHROPIC_API_KEY, RESEND_API_KEY and EMAIL_FROM, and makes SESSION_SECRET for you.
 # A persistent disk needs a paid instance type on Render.
 services:
   - type: web
@@ -22,6 +22,11 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       - key: ANTHROPIC_API_KEY
+        sync: false
+      # email sign-up for the free document (see README): a Resend API key and a sender on your domain
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
         sync: false
       - key: QUICKBOOKS_ENV
         value: sandbox

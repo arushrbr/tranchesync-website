@@ -4,7 +4,8 @@ This is TrancheSync as its own website. People can also install it as an app on 
 It is the same app page that runs inside Claude, plus a small server that provides:
 
 - **AI checks** using *your* Claude API key. The key stays on the server and is never sent to the browser.
-- **Accounts.** People sign in with Google, Microsoft, Intuit or Xero, and their workspace saves to the site.
+- **Accounts.** People sign up with their email (a 6-digit code) or sign in with Google, Microsoft, Intuit or Xero, and their workspace saves to the site.
+- **One free document per email.** Checking your own document needs an account with a confirmed email, and the server allows one free check per email. See [The free document and plans](#the-free-document-and-plans).
 - **Integrations.** Each person links their own Google Drive, Docs, Sheets, Slides, Gmail, Microsoft 365 (OneDrive, SharePoint, Outlook), QuickBooks Online and Xero.
 - **An installable app.** It has an icon, opens in its own window and works offline.
 
@@ -14,7 +15,7 @@ NetSuite, BILL and the QuickBooks bank feed work only when TrancheSync is opened
 
 Two ways, both inside GitHub:
 
-**1. A free public website on GitHub Pages** (rule checks, matching, Excel export and the installable app; no sign-in, AI or integrations).
+**1. A free public website on GitHub Pages** (example documents, the sample batch, matching, Excel export and the installable app). It cannot make accounts, so the free document check, AI and integrations are on the full site. To have its sign-up box link to your full site, set a repository variable `FULL_SITE_URL` (for example `https://tranchesync.onrender.com`) under Settings, then Secrets and variables, then Actions, then Variables, and run the workflow again.
 - One-time setup: in this repository go to Settings, then Pages, and under Build and deployment set Source to **GitHub Actions**. Then open the Actions tab and re-run *Test and publish*.
 - Every push to `main` then tests the server and publishes the site at `https://<your-github-name>.github.io/tranchesync-website/`.
 - Pages from a private repository needs a paid GitHub plan (Pro, Team or Enterprise). On a free plan, make the repository public first. The code holds no keys, so that is safe.
@@ -32,7 +33,8 @@ Two ways, both inside GitHub:
 3. **Your Claude API key.** Render asks for `ANTHROPIC_API_KEY`. Paste the key from the Claude Console. `SESSION_SECRET` is made for you.
 4. **Deploy.** When it finishes, Render shows your link, like `https://tranchesync.onrender.com`. The site and the installable app work there right away.
 5. **Your own domain (optional).** Buy one from any registrar, such as Cloudflare, Namecheap or Porkbun. In Render, open the service, then Settings, then Custom Domains, add it, and copy the DNS records Render shows into your registrar. Then set `BASE_URL` to `https://your-domain` in Render's Environment tab.
-6. **Sign-in and integrations (optional).** Set up the ones you want, below. Add their keys in Render's Environment tab.
+6. **Sign-up.** Set up email codes, Google sign-in, or both (below), and add their keys in Render's Environment tab. Until one is set up, nobody can sign up, so the free document check is off.
+7. **Integrations (optional).** Set up the ones you want, below.
 
 `render.yaml` was written without access to Render's current docs. If Render reports a problem with it, use New, then Web Service instead:
 - Build command: `npm ci && npm run build`
@@ -85,18 +87,46 @@ Keep `SESSION_SECRET` safe and fixed. It encrypts everyone's linked-service toke
 ### Costs and limits
 
 - Every AI check is billed to your Claude API account.
-- By default AI needs sign-in. Each person gets `AI_LIMIT_PER_HOUR` checks an hour (60) and `AI_LIMIT_PER_DAY` a day (300).
+- AI needs an account, and comes either with a plan or with the person's one free document. Each person gets `AI_LIMIT_PER_HOUR` checks an hour (60) and `AI_LIMIT_PER_DAY` a day (300).
 - The whole site stops at `AI_SITE_LIMIT_PER_DAY` checks a day (2000), however many accounts people make, so nobody can run up your bill. The rule checks keep working after that.
 - Reading uses `claude-haiku-5-5`; problem reviews use `claude-opus-5-5`.
 - Workspaces are capped at `DB_QUOTA_MB` per person (100 MB).
 - Accounts and workspaces are kept as files in `DATA_DIR`. That suits one server. Move them to a database before you run several servers behind a load balancer.
 
+## The free document and plans
+
+- **Without an account,** anyone can try the example documents and the sample batch.
+- **Their own document needs an account with a confirmed email.**
+  - Email sign-up confirms the address with a code.
+  - Google tells the site the email is confirmed.
+  - Microsoft, Intuit and Xero sign-ins are asked to confirm an email with a code first.
+- **One free check per email.** The free check covers one document, including the AI reading and review: up to 8 AI calls within 2 hours of adding it.
+  - The server keeps the count. Clearing the browser, signing up again, or deleting the account and starting over does not give another one.
+  - The same inbox under another spelling counts as the same email: dots in a Gmail address, `googlemail.com`, and `+tags` on any address.
+- **After that, a plan.** This site does not take payments yet, so you turn plans on yourself:
+  - Set `PLAN_EMAILS`, for example `PLAN_EMAILS=ana@example.com:business,lee@example.com:pro`. The plans are `personal`, `business` and `pro`.
+  - On Render, saving the Environment tab restarts the site with the new list.
+  - Set `CONTACT_EMAIL` to the address people should write to for a plan. The "Get a plan" box shows it.
+- **What this protects:** AI, the free document count and saved accounts.
+  - The rule checks themselves run in the browser, so someone technical could still run those without the site.
+- **Inside Claude,** the person's Claude account takes the place of email sign-up: one free check per Claude account.
+
 ## Setting up each sign-in
 
-Each one is optional. When you register the app with a provider, give it this redirect address:
+Each one is optional, but people need at least one to sign up. When you register the app with a provider, give it this redirect address:
 `<BASE_URL>/auth/<google|microsoft|quickbooks|xero>/callback`
 
-**Google** (sign-in, Drive, Docs, Sheets, Slides, Gmail)
+**Email codes** (the simplest sign-up: email address, then a 6-digit code)
+1. Make an account at https://resend.com.
+2. Under Domains, add a domain you own, and copy the DNS records Resend shows into your domain registrar.
+3. Create an API key. Set `RESEND_API_KEY` to it, and `EMAIL_FROM` to a sender on that domain, for example `TrancheSync <codes@your-domain.com>`.
+4. Until you have a domain, Resend only sends to your own address, so use Google sign-in for everyone else.
+
+On your own computer, with no email service set up, the code is printed in the server log instead.
+
+Codes last 10 minutes and allow 5 tries. Each email can ask for 5 codes an hour, and each network address for 20.
+
+**Google** (sign-in, Drive, Docs, Sheets, Slides, Gmail). Sign-in alone asks only for name and email, which needs no review by Google, and Google confirms the email. That makes it the quickest way to open sign-up before you have a domain for email codes.
 1. In Google Cloud Console, create a project and turn on these APIs: Drive, Docs, Sheets, Slides and Gmail.
 2. Set up the OAuth consent screen, then create an OAuth client of type *Web application*.
 3. Put the client ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
@@ -154,7 +184,9 @@ People's invoices, bank details and emails pass through this site, so it is buil
   - Spreadsheets are opened in a separate worker that is stopped after 30 seconds. The bundled SheetJS 0.18.5 has known problems with crafted files (CVE-2023-30533, CVE-2024-22363), and the worker keeps them away from the page.
   - Web pages and Word files are read as plain text.
 - **Sign-in.**
-  - Sign-in is only through Google, Microsoft, Intuit or Xero, with state checks and PKCE.
+  - Sign-in is by an emailed 6-digit code, or through Google, Microsoft, Intuit or Xero with state checks and PKCE.
+  - Codes are stored only as hashes. They last 10 minutes, stop working after 5 wrong tries, and are limited per email and per network address.
+  - The record of used free checks holds keyed hashes, not readable email addresses.
   - Sessions are kept on the server, so signing out or deleting the account ends them, even if someone copied the cookie.
   - Cookies are HttpOnly, SameSite=Lax and, over HTTPS, Secure with the `__Host-` prefix. Each account keeps at most 20 sessions.
 - **Saving and changing data.** Every change needs the app's own header and must come from this site. Each person can reach only their own workspace, up to their quota.
@@ -173,14 +205,14 @@ People's invoices, bank details and emails pass through this site, so it is buil
 
 **Limits to know about**
 - Before sign-in, documents are kept in the browser's own storage on that device. On a shared computer, choose to remove them when signing out.
-- There is no separate two-step sign-in. Accounts are as safe as the person's Google, Microsoft, Intuit or Xero sign-in, so ask people to turn on two-step verification there.
+- There is no separate two-step sign-in. Accounts are as safe as the person's email inbox, or their Google, Microsoft, Intuit or Xero sign-in, so ask people to turn on two-step verification there.
 - The GitHub Pages copy keeps everything in the browser and has the same Content Security Policy. Pages cannot send the other headers.
 - No outside firm has tested this site. Before taking on clients' regulated financial data, get a professional penetration test, and plan for a review such as SOC 2.
 
 ## What is not included yet
 
-- **Payments:** the plans and billing page is a demo and charges nothing. Use Stripe or similar before selling plans.
-- **Email and password sign-in:** sign-in is only through Google, Microsoft, Intuit or Xero.
+- **Payments:** plans cannot be bought on the site yet; you turn them on with `PLAN_EMAILS`. Add Stripe or similar before selling plans online.
+- **Passwords:** there are none. Sign-in is by email code or through Google, Microsoft, Intuit or Xero.
 - **Email attachments:** they stay in Gmail or Outlook. Save one and add it, or import it from Drive or OneDrive.
 
 ## Files

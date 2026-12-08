@@ -21,7 +21,7 @@
     }
     return b;
   }
-  let CFG = { offline: true, services: {}, signInWith: [] }, ME = { user: null };
+  let CFG = { offline: true, services: {}, signInWith: [] }, ME = { user: null, plan: null, free: null };
   const ready = (async () => {
     if (STATIC) { CFG = { static: true, services: {}, signInWith: [] }; return; }
     try { const [c, m] = await Promise.all([J('/api/config'), J('/api/me')]); CFG = c; ME = m; } catch (e) {}
@@ -32,7 +32,23 @@
   const SAME = s => Object.keys(PROV).filter(x => PROV[x] === PROV[s]);
   const say = m => { if (typeof window.toast === 'function') window.toast(m); };
 
+  /* the account behind the free document check: one per confirmed email, counted on the server */
+  const verified = () => !!(ME.user && ME.user.emailVerified);
+  const account = {
+    ready,
+    verified,
+    state: () => ({ plan: ME.plan || null, freeUsed: !!(ME.free && ME.free.used) }),
+    signUp: () => signUp(),
+    // 'ok' once the server has counted this email's free check; 'used' if it was already used
+    async claim() {
+      try { const r = await J('/api/trial/claim', { method: 'POST' }); ME.free = { used: true }; if (r && r.plan) ME.plan = r.plan; return 'ok'; }
+      catch (e) { if (e.code === 'trial_used') { ME.free = { used: true }; return 'used'; } return e.code === 'email_unverified' || e.code === 'signin_required' ? 'signup' : 'error'; }
+    },
+    askPlan: name => planHelp(name),
+  };
+
   window.TS_WEB = {
+    account,
     canLink: s => !!(PROV[s] && CFG.services && CFG.services[s]),
     linkName: s => ({ google: 'Google', microsoft: 'Microsoft', quickbooks: 'QuickBooks', xero: 'Xero' })[PROV[s]] || s,
     linkUrl: s => '/auth/' + PROV[s] + '/start?service=' + encodeURIComponent(s),
@@ -138,7 +154,8 @@
     async use(name) {
       await ready;
       switch (name) {
-        case 'sample': return CFG.ai && (ME.user || !CFG.aiNeedsSignIn) ? SAMPLE : null;
+        // AI comes with a plan, or with the person's one free document while it is unused
+        case 'sample': return CFG.ai && ME.user && (ME.plan || (verified() && !(ME.free && ME.free.used))) ? SAMPLE : null;
         case 'db': return ME.user ? DB : null;
         case 'user': return USER;
         case 'mcp': return CFG.offline || CFG.static ? null : MCP;
@@ -149,18 +166,94 @@
     },
   };
 
+  /* signing up with an email: a 6-digit code, then the page reloads signed in */
+  function dialogBox(id) {
+    let d = document.getElementById(id);
+    if (!d) { d = document.createElement('dialog'); d.id = id; d.setAttribute('aria-labelledby', id + 'T'); document.body.appendChild(d); }
+    return d;
+  }
+  const here = () => (/^#[a-z]{2,20}$/.test(location.hash) ? location.hash : '#home');
+  function providerLinks() {
+    return (CFG.signInWith || []).map(p => `<a class="pp" href="/auth/${esc(p.id)}/start?back=${encodeURIComponent(here())}" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--line2);border-radius:10px;text-decoration:none;color:var(--ink)">Continue with ${esc(p.label)}</a>`).join('');
+  }
+  function signUp() {
+    const d = dialogBox('tsSignup'), confirmOnly = !!ME.user && !verified();
+    const head = t => `<h3 id="tsSignupT" style="margin:0 0 8px;font-size:20px">${t}</h3>`;
+    const close = '<div class="row" style="margin-top:14px"><button type="button" class="ghost" data-x>Not now</button></div>';
+    const wire = () => { const x = d.querySelector('[data-x]'); if (x) x.onclick = () => d.close(); };
+    if (CFG.static) {
+      const full = typeof window.TS_FULL_SITE === 'string' && /^https:\/\//.test(window.TS_FULL_SITE) ? window.TS_FULL_SITE : '';
+      d.innerHTML = head('Sign up to check your free document') + `<p class="mute" style="margin:0 0 12px">Your free document check needs an account with your email, so each email gets one. This copy of TrancheSync runs only in your browser and cannot create accounts.</p>`
+        + (full ? `<p style="margin:0"><a class="pri" href="${esc(full)}" style="display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;text-decoration:none">Open the full TrancheSync site</a></p>` : '<p class="small mute" style="margin:0">Open the full TrancheSync site to sign up.</p>')
+        + '<p class="small mute" style="margin:12px 0 0">Example documents and the sample batch work here without an account.</p>' + close;
+      wire(); d.showModal(); return;
+    }
+    if (CFG.offline) {
+      d.innerHTML = head('You are offline') + '<p class="mute" style="margin:0">Connect to the internet to sign up and check your free document. Example documents and the sample batch work offline.</p>' + close;
+      wire(); d.showModal(); return;
+    }
+    if (!CFG.emailSignIn && !(CFG.signInWith || []).length) {
+      d.innerHTML = head('Sign-up is not open yet') + '<p class="mute" style="margin:0">The owner of this site has not set up sign-up yet, so the free document check is not available. Example documents and the sample batch still work.</p>' + close;
+      wire(); d.showModal(); return;
+    }
+    const step1 = () => {
+      d.innerHTML = head(confirmOnly ? 'Confirm your email' : 'Sign up to check your free document')
+        + `<p class="mute" style="margin:0 0 14px">${confirmOnly ? 'Your free document check is tied to a confirmed email. Enter yours and we will send you a 6-digit code.' : 'Enter your email and we will send you a 6-digit code. Each email gets one free document check. Already signed up? This signs you back in.'}</p>`
+        + (CFG.emailSignIn ? `<form id="tsMailF" style="display:grid;gap:10px"><label class="small mute" for="tsMail">Email</label><input id="tsMail" type="email" autocomplete="email" required maxlength="254" placeholder="you@company.com"><button class="pri" type="submit">Send code</button><p class="small" id="tsMailE" role="alert" style="margin:0;color:var(--red)"></p></form>` : '')
+        + (!confirmOnly && (CFG.signInWith || []).length ? `<div style="display:grid;gap:8px;margin-top:${CFG.emailSignIn ? 14 : 0}px">${CFG.emailSignIn ? '<div class="small mute" style="text-align:center">or</div>' : ''}${providerLinks()}</div>` : '')
+        + close;
+      wire();
+      const f = d.querySelector('#tsMailF'); if (!f) return;
+      f.onsubmit = async e => {
+        e.preventDefault(); const email = d.querySelector('#tsMail').value.trim(), b = f.querySelector('button'), out = d.querySelector('#tsMailE');
+        b.disabled = true; b.textContent = 'Sending…'; out.textContent = '';
+        try { await J('/api/email/start', { method: 'POST', body: JSON.stringify({ email }) }); step2(email); }
+        catch (x) { out.textContent = x.message; b.disabled = false; b.textContent = 'Send code'; }
+      };
+      setTimeout(() => { const i = d.querySelector('#tsMail'); if (i) i.focus(); }, 50);
+    };
+    const step2 = email => {
+      d.innerHTML = head('Check your email') + `<p class="mute" style="margin:0 0 14px">We sent a 6-digit code to <b style="color:var(--ink)">${esc(email)}</b>. It works for 10 minutes. Check your spam folder if it has not arrived.</p>`
+        + '<form id="tsCodeF" style="display:grid;gap:10px"><label class="small mute" for="tsCode">Code</label><input id="tsCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required placeholder="123456"><button class="pri" type="submit">Confirm</button><p class="small" id="tsCodeE" role="alert" style="margin:0;color:var(--red)"></p></form>'
+        + '<div class="row" style="margin-top:14px"><button type="button" class="ghost" data-back>Use a different email</button><button type="button" class="ghost" data-again>Send a new code</button><button type="button" class="ghost" data-x>Not now</button></div>';
+      wire();
+      d.querySelector('[data-back]').onclick = step1;
+      d.querySelector('[data-again]').onclick = async () => { const out = d.querySelector('#tsCodeE'); try { await J('/api/email/start', { method: 'POST', body: JSON.stringify({ email }) }); out.style.color = 'var(--mute)'; out.textContent = 'A new code is on its way.'; } catch (x) { out.style.color = 'var(--red)'; out.textContent = x.message; } };
+      const f = d.querySelector('#tsCodeF');
+      f.onsubmit = async e => {
+        e.preventDefault(); const code = d.querySelector('#tsCode').value, b = f.querySelector('button'), out = d.querySelector('#tsCodeE');
+        b.disabled = true; b.textContent = 'Checking…'; out.textContent = '';
+        try {
+          await J('/api/email/verify', { method: 'POST', body: JSON.stringify({ email, code }) });
+          // keep anything typed in the composer, then reload signed in
+          try { const t = document.getElementById('prompt'); if (t && t.value.trim()) sessionStorage.setItem('ts.prompt', t.value); sessionStorage.setItem('ts.msg', 'emailed'); } catch (x) {}
+          location.reload();
+        } catch (x) { out.style.color = 'var(--red)'; out.textContent = x.message; b.disabled = false; b.textContent = 'Confirm'; }
+      };
+      setTimeout(() => d.querySelector('#tsCode').focus(), 50);
+    };
+    step1(); if (!d.open) d.showModal();
+  }
+  // Without payments, the site owner gives plans by email (PLAN_EMAILS on the server).
+  function planHelp(name) {
+    const d = dialogBox('tsPlan'), c = CFG.contact;
+    d.innerHTML = `<h3 id="tsPlanT" style="margin:0 0 8px;font-size:20px">Get ${esc(name || 'a plan')}</h3><p class="mute" style="margin:0 0 12px">Plans cannot be bought on this site yet. ${c ? `Email <a href="mailto:${esc(c)}?subject=${encodeURIComponent('TrancheSync ' + (name || 'plan'))}" style="color:var(--acc2)">${esc(c)}</a> from the email you signed up with, and your plan is turned on for that email.` : 'Ask the owner of this site to turn a plan on for the email you signed up with.'}</p>${ME.user && verified() ? `<p class="small mute" style="margin:0 0 12px">You are signed up as <b style="color:var(--ink)">${esc(ME.user.email)}</b>.</p>` : ''}<div class="row"><button class="pri" type="button" data-x>OK</button></div>`;
+    d.querySelector('[data-x]').onclick = () => d.close(); d.showModal();
+  }
+
   /* the account menu: sign in, sign out, install, delete account */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function menu() {
     const m = document.getElementById('acctMenu'), btn = document.getElementById('acctBtn'); if (!m || !btn) return;
     let box = document.getElementById('tsAcct');
     if (!box) { box = document.createElement('div'); box.id = 'tsAcct'; box.style.cssText = 'display:grid;gap:6px;padding-bottom:6px;border-bottom:1px solid var(--line2);margin-bottom:4px'; m.prepend(box); }
-    const u = ME.user, here = () => (/^#[a-z]{2,20}$/.test(location.hash) ? location.hash : '#home');
+    const u = ME.user;
     if (u) {
       const nm = btn.querySelector('span[style*="flex:1"]'), av = btn.querySelector('.av');
       if (nm) nm.textContent = u.name || u.email || 'My workspace';
       if (av) av.textContent = (u.name || u.email || 'T').trim().charAt(0).toUpperCase();
       box.innerHTML = `<div class="small mute" style="padding:2px 10px">Signed in${u.via ? ' with ' + esc(u.via) : ''} as <b style="color:var(--ink)">${esc(u.email || u.name)}</b></div>
+        ${u.emailVerified ? '' : '<button type="button" data-ts="confirm"><svg class="i"><use href="#i-check"/></svg>Confirm your email</button>'}
         <button type="button" data-ts="signout"><svg class="i"><use href="#i-rail"/></svg>Sign out</button>
         <button type="button" data-ts="delete" class="small" style="color:var(--red)">Delete my account and data</button>`;
     } else if (CFG.static) {
@@ -168,9 +261,8 @@
       box.innerHTML = '<div class="small mute" style="padding:2px 10px">This free version runs in your browser: rule checks, matching and Excel export. Your documents stay on this device. Sign-in, AI checks and integrations come with the full TrancheSync server.</div>';
     } else if (!CFG.offline) {
       const nm = btn.querySelector('span[style*="flex:1"]'); if (nm) nm.textContent = 'Not signed in';
-      const why = CFG.ai && CFG.aiNeedsSignIn ? 'Sign in to save your work, use AI checks and link your services.' : 'Sign in to save your work and link your services.';
-      box.innerHTML = CFG.signInWith && CFG.signInWith.length
-        ? `<div class="small mute" style="padding:2px 10px">${why}</div>${CFG.signInWith.map(p => `<a href="/auth/${esc(p.id)}/start?back=${encodeURIComponent(here())}" data-ts-signin><svg class="i"><use href="#i-plug"/></svg>Sign in with ${esc(p.label)}</a>`).join('')}`
+      box.innerHTML = CFG.emailSignIn || (CFG.signInWith && CFG.signInWith.length)
+        ? `<div class="small mute" style="padding:2px 10px">Sign up to check one document free, save your work and link your services.</div>${CFG.emailSignIn ? '<button type="button" data-ts="email"><svg class="i"><use href="#i-check"/></svg>Sign up or sign in with email</button>' : ''}${(CFG.signInWith || []).map(p => `<a href="/auth/${esc(p.id)}/start?back=${encodeURIComponent(here())}" data-ts-signin><svg class="i"><use href="#i-plug"/></svg>Sign in with ${esc(p.label)}</a>`).join('')}`
         : '<div class="small mute" style="padding:2px 10px">Your work is kept in this browser.</div>';
       box.querySelectorAll('[data-ts-signin]').forEach(a => a.addEventListener('click', () => { a.href = a.href.replace(/back=[^&]*/, 'back=' + encodeURIComponent(here())); }));
     } else box.innerHTML = '<div class="small mute" style="padding:2px 10px">You are offline. Your work is kept in this browser.</div>';
@@ -180,6 +272,7 @@
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-ts]'); if (!b) return;
     const k = b.dataset.ts;
+    if (k === 'email' || k === 'confirm') { signUp(); return; }
     if (k === 'install') { const r = await requestInstall(); if (r === 'installed') say('TrancheSync is installing. Open it from your home screen or apps.'); return; }
     if (k === 'signout') {
       const wipe = confirm('Also remove your documents from this browser? They stay saved in your account. Choose Cancel on a computer only you use.');
@@ -198,6 +291,11 @@
 
   /* messages after coming back from a sign-in or link */
   function notice() {
+    try {
+      const t = sessionStorage.getItem('ts.prompt'), m0 = sessionStorage.getItem('ts.msg'); sessionStorage.removeItem('ts.prompt'); sessionStorage.removeItem('ts.msg');
+      const box = document.getElementById('prompt'); if (t && box) { box.value = t; box.dispatchEvent(new Event('input')); }
+      if (m0) setTimeout(() => say(ME.plan ? `Signed in as ${ME.user && ME.user.email}.` : ME.free && ME.free.used ? `Signed in as ${ME.user && ME.user.email}. The free check for this email is already used.` : `Signed in as ${ME.user && ME.user.email}. Add a document to use your free check.`), 600);
+    } catch (x) {}
     const q = new URLSearchParams(location.search), m = q.get('ts_msg'); if (!m) return;
     const svc = q.get('svc') || '';
     const text = { linked: `${svc || 'The service'} is linked. Import or search below.`, signedin: `Signed in${ME.user && ME.user.email ? ' as ' + ME.user.email : ''}. Your work now saves to your account.`, declined: 'Linking was cancelled.', failed: 'That did not work. Try again.', not_set_up: 'The site owner has not set that one up yet.' }[m];

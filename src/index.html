@@ -600,12 +600,17 @@ const rank=g=>g.status==='exception'?(resOf(g)==='approved'?3:resOf(g)==='reject
 const TRIAL={id:'trial',name:'Free trial',m:0,y:null,inc:1,over:null};
 const onTrial=()=>S.tier==='trial',trialLeft=()=>Math.max(0,TRIAL.inc-(S.trialUsed||0));
 const tier=()=>onTrial()?TRIAL:TIERS.find(t=>t.id===S.tier)||TIERS[1];
+/* On the website the free check needs an account with a confirmed email, and the server counts one per email.
+   Inside Claude there is no ACCT: the person's Claude account plays that part. */
+const ACCT=window.TS_WEB&&window.TS_WEB.account||null;
+function applyAcct(){if(!ACCT)return;const a=ACCT.state();S.tier=a.plan||'trial';S.planChosen=!!a.plan;S.trialUsed=a.freeUsed?TRIAL.inc:0}
+function blocked(p){if(ACCT&&onTrial()&&!ACCT.verified()){ACCT.signUp();return true}if(onTrial()&&!trialLeft()){paywall(p);return true}return false}
 let pending=null;
 function paywall(p){pending=p||null;const n=p&&p.files?p.files.length:p&&p.text?1:0;
   $('#payMsg').textContent=`Your free trial covered ${plural(TRIAL.inc,'document check')}, with the rule checks and an AI review. Choose a plan to ${n?'add '+plural(n,'more document')+' now':'keep adding documents'}.`;
   $('#payPlans').innerHTML=TIERS.map(x=>`<button class="ppb${x.id==='business'?' rec':''}" data-pay="${x.id}"><b>${x.name}${x.id==='business'?' <span class="tag">Most teams</span>':''}</b><span class="small mute">$${x.m.toLocaleString()} a month · ${x.inc.toLocaleString()} documents</span></button>`).join('');
   if(!$('#pay').open)$('#pay').showModal()}
-function choosePlan(id){const nt=TIERS.find(x=>x.id===id);if(!nt)return;S.tier=id;S.planChosen=true;log('Plan changed',nt.name);render();toast(`You are now on ${nt.name}`)}
+function choosePlan(id){const nt=TIERS.find(x=>x.id===id);if(!nt)return false;if(ACCT){ACCT.askPlan(nt.name);return false}S.tier=id;S.planChosen=true;log('Plan changed',nt.name);render();toast(`You are now on ${nt.name}`);return true}
 function compact(n){try{return new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:1}).format(n)}catch(e){return'$'+Math.round(n)}}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3800)}
 const busy=m=>{$('#busy').textContent=m||'';if(m)toast(m)};
@@ -628,7 +633,7 @@ function renderSum(){const ok=R.filter(g=>g.status==='matched'||resOf(g)==='appr
   const t=tier(),used=onTrial()?S.trialUsed:S.docs.length;$('#acctPlan').textContent=t.name.replace('Institutional ','');
   $('#acctUsage').innerHTML=`<div class="meter${used>t.inc?' over':''}"><i style="width:${Math.min(100,used/t.inc*100)}%"></i></div><div class="small">${onTrial()?`${Math.min(used,t.inc)} of ${plural(t.inc,'free document check')} used`:`${used.toLocaleString()} of ${t.inc.toLocaleString()} documents on ${t.name}`}</div>`;
   $('#promo').hidden=!!S.promoOff||S.tier==='pro';$('#promoT').textContent=onTrial()?(trialLeft()?'Free trial':'Free trial used'):'Go Institutional Pro';$('#promoD').textContent=onTrial()?(trialLeft()?'Your first document check is free. Pick a plan to check more.':'Pick a plan to keep checking documents.'):'3,000 documents a month, approval workflows and the full audit trail.';
-  const tn=$('#trialNote');tn.hidden=!onTrial();tn.innerHTML=trialLeft()?'<b>Free trial:</b> your first document check is free, with the rule checks and an AI review.':'<b>Your free document check is used.</b> <a href="#billing">Choose a plan</a> to add more documents.';
+  const tn=$('#trialNote');tn.hidden=!onTrial();tn.innerHTML=trialLeft()?(ACCT&&!ACCT.verified()?'<b>Free trial:</b> <button class="link" data-signup="1" style="min-height:0">Sign up with your email</button> and your first document check is free, with the rule checks and an AI review. One free check per email.':'<b>Free trial:</b> your first document check is free, with the rule checks and an AI review.'):'<b>Your free document check is used.</b> <a href="#billing">Choose a plan</a> to add more documents.';
   const top=R.filter(g=>g.status==='exception'&&!resOf(g)).slice(0,4);
   $('#attn').innerHTML=top.length?top.map(g=>`<a class="att" href="#exceptions"><div><b>${esc(g.label)}</b> <span class="mute">${esc(g.party)}</span><div class="small mute">${esc((g.checks.find(c=>c.lvl==='exc')||{}).msg||'')}</div></div><div>${badge(g)}</div></a>`).join(''):'<p class="empty" style="padding:18px 0">Nothing needs a decision right now.</p>'}
 function renderBoard(){$('#board').innerHTML=R.length?R.map(g=>{const on=S.openKey===g.key,v=g.variance;
@@ -720,15 +725,20 @@ async function readSheet(f,added){let sheets;try{sheets=await sheetsIn(await f.a
       const d={id:uid(),name:`${f.name} · row ${i+1}`,text:hs.map(h=>`${h}: ${r[h]}`).join('\n').slice(0,20000),via:'sheet',added:new Date().toISOString(),type,number:g('number'),poRef:g('poRef'),invRef:g('invRef'),party:cleanParty(g('party')),date:parseDate(g('date')),currency:ccy(g('currency'))||'USD',amount:parseAmt(g('amount'))};
       d.conf=confidence(d);S.docs.push(d);if(onTrial())S.trialUsed=(S.trialUsed||0)+1;added.push(d)});
     log('Spreadsheet ingested',`${f.name} · ${sn}: ${rows.length} rows`)}}
-async function after(added){if(added.length)S.last=added.map(d=>d.id).slice(-50);render();if(!added.length)return;
+async function after(added){
+  if(added.length&&ACCT&&onTrial()){const mine=added.filter(d=>!d.src);if(mine.length){const r=await ACCT.claim();
+    if(r!=='ok'){S.docs=S.docs.filter(d=>!mine.includes(d));mine.forEach(d=>BLOBS.delete(d.id));added=added.filter(d=>d.src);applyAcct();
+      if(r==='used'){log('Document removed','The free check for this email was already used');paywall()}else if(r==='signup')ACCT.signUp();else toast('Could not reach TrancheSync to use your free check. Try again.')}
+    else applyAcct()}}
+  if(added.length)S.last=added.map(d=>d.id).slice(-50);render();if(!added.length)return;
   const n=added.reduce((s,d)=>s+issuesOf(d).filter(i=>i.sev!=='low').length,0);
   toast(`${plural(added.length,'document')} added and checked: ${n?plural(n,'problem')+' found':'no problems found by the rule checks'}`);
-  const low=added.filter(d=>d.via!=='sync'&&(d.conf<.7||d.type==='unknown'||BLOBS.has(d.id)));
-  if(SAMPLE&&S.autoAi){if(low.length)await aiBatch(low);const rv=added.filter(d=>d.via!=='sheet'&&d.via!=='sync').slice(0,10);if(SAMPLE&&rv.length)await reviewBatch(rv)}
+  const aiOK=d=>!(ACCT&&onTrial()&&d.src),low=added.filter(d=>aiOK(d)&&d.via!=='sync'&&(d.conf<.7||d.type==='unknown'||BLOBS.has(d.id)));
+  if(SAMPLE&&S.autoAi){if(low.length)await aiBatch(low);const rv=added.filter(d=>aiOK(d)&&d.via!=='sheet'&&d.via!=='sync').slice(0,10);if(SAMPLE&&rv.length)await reviewBatch(rv)}
   else if(!SAMPLE&&low.some(d=>BLOBS.has(d.id)))toast('Scanned pages and photos need AI reading, which is not available here. Enter their fields by hand.')}
 let trialCut=false;
 async function ingest(files){if(!files.length)return;const added=[];let i=0;trialCut=false;
-  if(onTrial()&&!trialLeft()){paywall({files});return}
+  if(blocked({files}))return;
   for(;i<files.length;i++){const f=files[i];if(onTrial()&&!trialLeft())break;busy(`Reading ${f.name}…`);try{const ext=(f.name.split('.').pop()||'').toLowerCase();
     if(ext==='pdf')await readPdf(f,added);
     else if(['csv','xlsx','xls'].includes(ext))await readSheet(f,added);
@@ -750,7 +760,7 @@ async function aiExtract(d){if(!SAMPLE)return false;const blob=BLOBS.get(d.id),o
     d.type=['po','invoice','wire'].includes(r.type)?r.type:'unknown';d.number=r.number||null;d.poRef=r.po_ref||null;d.invRef=r.invoice_ref||null;d.party=cleanParty(r.counterparty);d.date=parseDate(r.date);d.currency=ccy(r.currency)||'USD';d.amount=parseAmt(r.amount);
     d.conf=Math.max(0,Math.min(1,+r.confidence||confidence(d)));d.via='ai';log('AI extraction',`${d.name}: ${before} → ${d.type} ${d.number||''}, ${money(d.amount,d.currency)}`);return true}
   catch(e){aiErr(e,'AI reading');throw e}}
-function aiErr(e,what){if(e&&e.code==='not_granted'){SAMPLE=null;refreshAi();toast('AI was not allowed; the rule checks stay on')}else if(e&&e.code==='rate_limited')toast('AI is busy. Try again in a minute');else toast(what+' failed: '+((e&&e.message)||'unknown error'))}
+function aiErr(e,what){if(e&&e.code==='not_granted'){SAMPLE=null;refreshAi();toast('AI was not allowed; the rule checks stay on')}else if(e&&(e.code==='trial_used'||e.code==='signin_required')){SAMPLE=null;refreshAi();toast(e.code==='trial_used'?'AI checks come with a plan. Your free check is used; the rule checks stay on':'Sign up with your email to use AI')}else if(e&&e.code==='rate_limited')toast('AI is busy. Try again in a minute');else toast(what+' failed: '+((e&&e.message)||'unknown error'))}
 async function aiBatch(list){list=list.slice(0,25);let n=0;for(const d of list){busy(`AI reading ${++n} of ${list.length}: ${d.name}`);try{await aiExtract(d)}catch(e){break}render()}busy('');render()}
 const REVIEW=`You are a careful accounts-payable auditor on a trade finance desk. Review ONE document for problems before it is paid or financed. Look for:
 - arithmetic errors: quantity times unit price, line items against the subtotal, subtotal plus tax and charges against the total
@@ -782,6 +792,7 @@ async function reviewBatch(list){if(!SAMPLE){toast('AI review is not available i
 function modeLabel(){return SAMPLE?(S.autoAi?'Rules + AI':'Rules only'):'Rules only'}
 function refreshAi(){$('#aiAll').hidden=!SAMPLE;$('#edAi').hidden=!SAMPLE;$('#edReview').hidden=!SAMPLE;const c=$('#aiChip');c.classList.toggle('on',!!SAMPLE);c.querySelector('span').textContent=SAMPLE?'AI ready':'Rules only';$('#modeLbl').textContent=modeLabel();render()}
 (async()=>{SAMPLE=await cap('sample');if(SAMPLE){try{const l=await SAMPLE.limits();IMG_OK=!!(l&&l.images)}catch(e){}}refreshAi()})();
+if(ACCT)ACCT.ready.then(()=>{applyAcct();render()});
 
 /* ---------- account storage: each person's workspace, private to them ---------- */
 const CHUNK=180000,ENC=new TextEncoder();
@@ -811,7 +822,7 @@ async function cloudLoad(){const s=await wsRef.get();if(!s.exists)return null;co
     snaps.forEach(x=>{const b=x.exists?x.data():null,it=b&&Array.isArray(b.items)?JSON.parse(JSON.stringify(b.items)):[];raw.push(JSON.stringify(it));items.push(...it)});return{raw,items}};
   const[d,a]=await Promise.all([part('docs',w.docsN),part('audit',w.auditN)]);return{w,docs:d.items,audit:a.items,raw:{docs:d.raw,audit:a.raw}}}
 function adopt(c){const w=c.w,extra=freshLoad?S.docs.filter(d=>d.src!=='sample'):[];
-  S={docs:c.docs.concat(extra),audit:c.audit,res:Object.fromEntries((w.res||[]).filter(r=>r&&r.k).map(({k,...r})=>[k,r])),tier:w.tier||'business',tol:typeof w.tol==='number'?w.tol:.5,autoAi:w.autoAi!==false,promoOff:!!w.promoOff,openKey:w.openKey||null,last:Array.isArray(w.last)?w.last:[],trialUsed:+w.trialUsed||0,planChosen:!!w.planChosen,sync:w.sync&&typeof w.sync==='object'?w.sync:{},cxSel:w.cxSel&&typeof w.cxSel==='object'?w.cxSel:{},updated:w.updated||''};migrate();dropAutoSample();
+  S={docs:c.docs.concat(extra),audit:c.audit,res:Object.fromEntries((w.res||[]).filter(r=>r&&r.k).map(({k,...r})=>[k,r])),tier:w.tier||'business',tol:typeof w.tol==='number'?w.tol:.5,autoAi:w.autoAi!==false,promoOff:!!w.promoOff,openKey:w.openKey||null,last:Array.isArray(w.last)?w.last:[],trialUsed:+w.trialUsed||0,planChosen:!!w.planChosen,sync:w.sync&&typeof w.sync==='object'?w.sync:{},cxSel:w.cxSel&&typeof w.cxSel==='object'?w.cxSel:{},updated:w.updated||''};migrate();dropAutoSample();applyAcct();
   cloud.written=c.raw;cloud.rev=w.rev;lastLocal=persisted();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   if(extra.length)log('Documents merged',`${plural(extra.length,'document')} added on this device before the saved workspace loaded`);
   render()}
@@ -863,9 +874,9 @@ const fit=()=>{prompt.style.height='auto';prompt.style.height=Math.min(260,promp
 prompt.addEventListener('input',fit);
 prompt.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();composer.requestSubmit()}});
 composer.addEventListener('submit',async e=>{e.preventDefault();const t=prompt.value.trim();if(!t)return;const first=(t.split('\n').find(l=>l.trim())||'Pasted text').slice(0,40);
-  const ex=Object.values(TPL).includes(t);if(!ex&&onTrial()&&!trialLeft()){paywall({text:t});return}
+  const ex=Object.values(TPL).includes(t);if(!ex&&blocked({text:t}))return;
   const d=addDoc(`${ex?'Example':'Pasted'}: ${first}`,t,ex?{src:'example'}:undefined);prompt.value='';fit();await after([d])});
-$('#attach').addEventListener('click',()=>{if(onTrial()&&!trialLeft()){paywall();return}$('#file').click()});
+$('#attach').addEventListener('click',()=>{if(blocked())return;$('#file').click()});
 $('#modeBtn').addEventListener('click',()=>{if(!SAMPLE){toast('AI is not available in this view, so rules do the reading');return}S.autoAi=!S.autoAi;$('#modeLbl').textContent=modeLabel();renderPrefs();save();toast(S.autoAi?'Claude will re-read hard documents and review new ones for problems':'AI paused; rule checks only')});
 ['dragenter','dragover'].forEach(ev=>composer.addEventListener(ev,e=>{e.preventDefault();composer.classList.add('over')}));
 ['dragleave','drop'].forEach(ev=>composer.addEventListener(ev,()=>composer.classList.remove('over')));
@@ -903,8 +914,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.body.class
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{if(!acctMenu.hidden&&!e.target.closest('.acct'))closeMenu();
   const t=e.target.closest('button,tr.g');if(!t)return;const ds=t.dataset;
-  if(ds.pick){if(onTrial()&&!trialLeft()){paywall();return}$('#file').click();return}
-  if(ds.pay){$('#pay').close();choosePlan(ds.pay);const p=pending;pending=null;if(p&&p.files)ingest(p.files);else if(p&&p.text){prompt.value=p.text;fit();composer.requestSubmit()}return}
+  if(ds.pick){if(blocked())return;$('#file').click();return}
+  if(ds.signup){if(ACCT)ACCT.signUp();return}
+  if(ds.pay){$('#pay').close();if(!choosePlan(ds.pay)){pending=null;return}const p=pending;pending=null;if(p&&p.files)ingest(p.files);else if(p&&p.text){prompt.value=p.text;fit();composer.requestSubmit()}return}
   if(ds.tpl){prompt.value=TPL[ds.tpl];fit();prompt.focus();toast('Example filled in. Press the arrow to add it');return}
   if(ds.period){period=ds.period;renderBilling();return}
   if(ds.edit){openEditor(ds.edit);return}
@@ -1098,7 +1110,7 @@ function recToDoc(r,set,c){if(!r||typeof r!=='object')return null;const{top,deep
   const d={id:uid(),name:`${c.label} · ${set.label.replace(/s$/,'')} ${number||id||''}`.trim(),text:L.join('\n').slice(0,20000),via:'sync',from:c.label,added:new Date().toISOString(),
     ext:`${c.id}:${id!=null?id:[type,number,amount,date].join('|')}`,type,number,poRef,invRef,party,date,currency:cur,amount};
   d.conf=confidence(d);return d}
-async function cxImport(c){if(cx.busy[c.id])return;if(onTrial()&&!trialLeft()){paywall(null);return}
+async function cxImport(c){if(cx.busy[c.id])return;if(blocked(null))return;
   const all=setsOf(c),sets=all.filter((s,i)=>cxOn(c,i));if(!sets.length){cx.out[c.id]=[{ok:false,t:'Tick at least one kind of record to import.'}];renderConnect();return}
   cx.busy[c.id]=true;cx.out[c.id]=[];renderConnect();const added=[],out=[],from=daysAgo(+$('#cxDays').value||90),to=today();let cut=false,stop=false,okAny=false;
   const srv=srvOf(c);
@@ -1149,7 +1161,7 @@ function mailText(p){const{m}=fieldMap(typeof p==='string'?{body:p}:p||{}),s=k=>
       else if(v&&typeof v==='object')walk(v,d+1)}};
   walk(typeof p==='string'?{body:p}:p,0);const subject=s(['subject','title']);
   return{subject,text:[subject&&'Subject: '+subject,s(['from','from.name','from.emailaddress.address','sender'])&&'From: '+s(['from','from.name','from.emailaddress.address','sender']),s(['date','receiveddatetime','sentdatetime'])&&'Date: '+s(['date','receiveddatetime','sentdatetime']),'',bodies.filter(b=>!bodies.some(o=>o!==b&&o.length>b.length&&o.includes(b))).join('\n\n----\n\n')].filter(x=>x!=null&&x!==false).join('\n').trim()}}
-async function cxRead(c,i){const f=(cx.items[c.id]||[])[i];if(!f||cx.busy[c.id])return;if(onTrial()&&!trialLeft()){paywall(null);return}
+async function cxRead(c,i){const f=(cx.items[c.id]||[])[i];if(!f||cx.busy[c.id])return;if(blocked(null))return;
   cx.busy[c.id]=true;renderConnect();busy(`Reading ${f.name}…`);
   try{let p=null,err=null;for(const tool of c.search.read){try{p=await callSmart(c,tool,{id:String(f.ref),uri:String(f.ref),needs:true});if(p!=null&&p!=='')break}catch(e){err=e}}
     if(p==null||p===''){if(err)throw err;throw{code:'empty'}}busy('');
@@ -1174,7 +1186,7 @@ function linkCtx(c,mode,id){const sum=summaryText();
   const sid='ts'+Date.now().toString(36),t=sid+'t',b=sid+'b',lines=sum.split('\n'),title=lines[0],body=lines.slice(2).filter(Boolean).slice(0,12).join('\n');
   return{id,content:sum,requests:[{createSlide:{objectId:sid,slideLayoutReference:{predefinedLayout:'TITLE_AND_BODY'},placeholderIdMappings:[{layoutPlaceholder:{type:'TITLE'},objectId:t},{layoutPlaceholder:{type:'BODY'},objectId:b}]}},{insertText:{objectId:t,text:title}},{insertText:{objectId:b,text:body}}],write:true,needs:true}}
 async function cxLink(c,mode){const id=gid(cx.link[c.id]);if(!id){cx.out[c.id]=[{ok:false,t:cxErr({code:'bad_link'},c)}];renderConnect();return}
-  if(mode==='read'&&onTrial()&&!trialLeft()){paywall(null);return}
+  if(mode==='read'&&blocked(null))return;
   cx.busy[c.id]=true;renderConnect();busy(mode==='read'?`Reading from ${c.label}…`:`Writing to ${c.label}…`);
   try{const p=await callSmart(c,mode==='read'?c.link.read:c.link.write,linkCtx(c,mode,id));busy('');
     if(mode==='read'){if(c.id==='gsheets'){const rows=records(p).length?null:(Array.isArray(p&&p.values)?p.values:Array.isArray(p)?p:null);
